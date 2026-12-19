@@ -1,0 +1,50 @@
+# portfolio
+
+Nick Davenock's portfolio site, [hire.nickdavenock.pro](https://hire.nickdavenock.pro): one fast, accessible page
+served from his homelab's Kubernetes cluster.
+
+## What's in it
+
+- **Site** (`src/`): Astro, static, mobile first. Each interactive section loads its own small script.
+  - The live request trace (`/api/trace`) shows the Cloudflare location and the pod that answered each visit.
+  - The request-path explorer is an accessible tab list, tilted into a 3D stack on wide screens.
+  - "Ask about my homelab" answers from public-safe write-ups (`src/data/knowledge.ts`) and the cluster's live public
+    figures. Keyword search works at once. On request, an embedding model (`Xenova/bge-small-en-v1.5`) runs in the
+    browser through Transformers.js, on WebGPU when it's available and WebAssembly otherwise. Answers are always
+    passages that were written and checked, never generated text.
+  - The contact form sends no email address to the page.
+- **Server** (`server/`): Go, a single static binary with the build embedded, serving precompressed files.
+  - Listeners: the site on `:8080`; `/healthz` and Prometheus `/metrics` on `:9090`.
+  - `/api/live` reads only the approved showcase series from Prometheus.
+  - `/api/contact` turns a message into a short-lived Alertmanager alert, which homelab-ops routes to Nick's phone.
+  - `/api/rum` turns Web Vitals and page views into Prometheus metrics, with no cookies.
+
+## Develop
+
+```sh
+mise install          # node and go, pinned in mise.toml
+npm ci
+mise run dev          # the site with hot reload (the /api routes need the Go server)
+mise run build        # site + server/portfolio
+./server/portfolio    # http://localhost:8080
+```
+
+## Test
+
+Every pull request runs all of these on the self-hosted runners (`.github/workflows/ci.yml`):
+
+```sh
+mise run test         # Vitest and go test -race
+mise run e2e          # Playwright at phone and desktop sizes: behaviour, axe accessibility, visual regression
+mise run lighthouse   # Lighthouse CI budgets (lighthouserc.cjs)
+```
+
+To refresh the visual baselines after an intended change, run the `ci` workflow by hand with **update-snapshots**
+ticked. Then commit the `tests/e2e/__screenshots__/` from its `playwright-report` artifact.
+
+## Ship
+
+`.github/workflows/image.yml` calls homelab-ops' shared `app-image.yml`. It builds the Dockerfile on the cluster's
+BuildKit, and the build runs the unit tests and the binary's `-smoke` check before anything is pushed. A push to `main`
+publishes a release tag. Flux image automation in homelab-ops then pins its digest and rolls it out
+(`clusters/homelab/apps/production/portfolio/`). Each open pull request also gets a preview on the LAN and tailnet.

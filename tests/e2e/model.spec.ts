@@ -1,0 +1,19 @@
+import { test, expect } from "@playwright/test";
+
+// The real in-browser model, end to end: it downloads from the Hugging Face Hub (about 35 MB) and runs on the
+// WebAssembly backend, since CI browsers have no GPU. The WebGPU path uses the same code with another device; the
+// fallback from WebGPU to WebAssembly is covered by the worker's try/catch and by the keyword fallback test.
+test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
+
+test("the AI model loads and answers by meaning", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "one size is enough for the model");
+  test.setTimeout(180_000);
+  await page.route("**/api/live", (r) => r.fulfill({ json: {} }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Turn on the AI model" }).click();
+  await expect(page.locator("[data-ask-engine]")).toContainText("The AI model is on", { timeout: 150_000 });
+  // No shared keywords with the answer's text: only a model that understands meaning gets this right.
+  await page.getByLabel("Your question").fill("If a server freezes, who fixes it?");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-ask-result] .answer-topic")).toHaveText("Self-healing nodes");
+});

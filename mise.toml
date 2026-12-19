@@ -1,0 +1,26 @@
+# Pinned tools for local work and CI (the self-hosted runners carry mise). Node matches the runner image's own.
+[tools]
+node = "24.22.3"
+go = "1.27.5"
+
+[tasks.dev]
+description = "Run the site with hot reload"
+run = "npm run dev"
+
+[tasks.build]
+description = "Build the site and the server binary (the server embeds dist/)"
+run = ["npm run build", "rm -rf server/dist && cp -r dist server/dist", "cd server && go build -o portfolio ."]
+
+[tasks.test]
+description = "Unit tests: TypeScript and Go"
+run = ["npm test", "cd server && go vet ./... && go test -race ./..."]
+
+[tasks.e2e]
+description = "Browser tests against the real server (builds first)"
+depends = ["build"]
+run = "npx playwright test"
+
+[tasks.lighthouse]
+description = "Lighthouse performance, accessibility and SEO budgets against the real server"
+depends = ["build"]
+run = "npx lhci autorun"

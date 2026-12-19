@@ -1,0 +1,26 @@
+---
+import { capabilities } from "../data/site";
+---
+<section aria-labelledby="what-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="what-title">What I do</h2>
+      <p>The work a platform team does, practised every day on hardware I run myself.</p>
+    </div>
+    <dl class="grid">
+      {capabilities.map((c) => (
+        <div class="item">
+          <dt>{c.title}</dt>
+          <dd>{c.body}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+</section>
+
+<style>
+  .grid { display: grid; gap: var(--space-m) var(--space-l); margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+  .item { padding-top: var(--space-s); border-top: 1px solid var(--line); }
+  dt { font: 600 var(--step-1) / 1.2 var(--font-display); margin-bottom: 0.4em; }
+  dd { margin: 0; color: var(--muted); }
+</style>

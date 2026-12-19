@@ -1,0 +1,71 @@
+---
+const suggestions = [
+  "What happens when a node dies?",
+  "How does a change get deployed?",
+  "How many pods are running right now?",
+  "How are backups done?",
+  "Is anything exposed to the internet?",
+];
+---
+<section id="ask" aria-labelledby="ask-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="ask-title">Ask about my homelab</h2>
+      <p>
+        Ask in your own words. Answers come from my write-ups and the cluster's live public figures, and the search runs
+        in your browser: nothing you type is sent anywhere.
+      </p>
+    </div>
+
+    <div class="ask" data-ask>
+      <form class="query" data-ask-form role="search">
+        <label class="visually-hidden" for="ask-input">Your question</label>
+        <input id="ask-input" name="q" type="search" placeholder="What happens when a node dies?" autocomplete="off" maxlength="300" />
+        <button class="button primary" type="submit">Ask</button>
+      </form>
+      <ul class="suggestions" aria-label="Example questions">
+        {suggestions.map((s) => <li><button type="button" class="chip" data-suggest>{s}</button></li>)}
+      </ul>
+
+      <div class="result" data-ask-result aria-live="polite"></div>
+
+      <div class="engine">
+        <p data-ask-engine>Matching by keywords. Turn on the AI model for answers that understand what you mean, not just the words you used.</p>
+        <button class="button" type="button" data-ask-model>Turn on the AI model</button>
+        <progress data-ask-progress max="1" value="0" hidden></progress>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .ask { max-width: 52rem; }
+  .query { display: flex; gap: var(--space-s); }
+  .query input {
+    flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 999px; padding: 0.8em 1.2em;
+  }
+  .suggestions { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: var(--space-s) 0 0; }
+  .chip {
+    font: inherit; font-size: var(--step--1); color: var(--muted); background: transparent; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 999px; padding: 0.35em 0.9em;
+  }
+  .chip:hover { color: var(--text); border-color: var(--muted); }
+  .result { margin-top: var(--space-m); }
+  .result:empty { display: none; }
+  .result :global(.answer) { padding: var(--space-m); border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
+  .result :global(.answer-topic) { color: var(--accent); font-size: var(--step--1); margin-bottom: 0.3em; }
+  .result :global(.answer-text) { font-size: var(--step-1); line-height: 1.5; }
+  .result :global(.related) { margin-top: var(--space-m); color: var(--muted); }
+  .result :global(.related h3) { font-size: var(--step-0); color: var(--text); margin-bottom: 0.5em; }
+  .result :global(.related ul) { margin: 0; padding-left: 1.1em; display: grid; gap: 0.6em; }
+  .result :global(.none) { color: var(--muted); }
+  .engine { margin-top: var(--space-m); display: grid; gap: var(--space-s); justify-items: start; color: var(--muted); font-size: var(--step--1); max-width: var(--measure); }
+  progress { width: min(100%, 20rem); accent-color: var(--accent); }
+</style>
+
+<script>
+  import { initAsk } from "../scripts/ask/controller";
+  const root = document.querySelector<HTMLElement>("[data-ask]");
+  if (root) initAsk(root);
+</script>

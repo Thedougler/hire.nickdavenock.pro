@@ -1,0 +1,29 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// Browser tests run against the real Go server serving the production build (`mise run build` first), never a dev
+// server, so what is tested is what ships. Two sizes: a phone and a desktop.
+export default defineConfig({
+  testDir: "tests/e2e",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: [["list"], ["html", { open: "never" }]],
+  snapshotPathTemplate: "tests/e2e/__screenshots__/{projectName}/{arg}{ext}",
+  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: "disabled" } },
+  use: {
+    baseURL: "http://127.0.0.1:4180",
+    trace: "retain-on-failure",
+    // A local Chromium may stand in for Playwright's download (CHROMIUM_PATH); CI uses Playwright's own.
+    launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ["--no-sandbox"] } : {},
+  },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 900 } } },
+    { name: "phone", use: { ...devices["Pixel 7"] } },
+  ],
+  webServer: {
+    command: "./server/portfolio -addr 127.0.0.1:4180 -admin 127.0.0.1:4181",
+    url: "http://127.0.0.1:4181/healthz",
+    reuseExistingServer: !process.env.CI,
+    timeout: 20_000,
+  },
+});

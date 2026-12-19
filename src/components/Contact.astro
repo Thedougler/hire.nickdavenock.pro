@@ -1,0 +1,64 @@
+---
+import { person } from "../data/site";
+---
+<section id="contact" aria-labelledby="contact-title">
+  <div class="wrap contact">
+    <div class="section-head">
+      <h2 id="contact-title">Let's talk</h2>
+      <p>Send me a note about a role or a project. It reaches my phone, and I'll reply to the address you give.</p>
+    </div>
+
+    <form class="form" method="post" action="/api/contact" data-contact novalidate>
+      <div class="field">
+        <label for="c-name">Your name</label>
+        <input id="c-name" name="name" autocomplete="name" required maxlength="120" />
+      </div>
+      <div class="field">
+        <label for="c-email">Your email</label>
+        <input id="c-email" name="email" type="email" autocomplete="email" required maxlength="254" />
+      </div>
+      <div class="field full">
+        <label for="c-message">Message</label>
+        <textarea id="c-message" name="message" rows="6" required minlength="10" maxlength="4000"></textarea>
+      </div>
+      <div class="trap" aria-hidden="true">
+        <label for="c-website">Leave this empty</label>
+        <input id="c-website" name="website" tabindex="-1" autocomplete="off" />
+      </div>
+      <input type="hidden" name="started" value="" data-started />
+      <div class="full submit">
+        <button class="button primary" type="submit">Send message</button>
+        <p class="status" role="status" data-status></p>
+      </div>
+    </form>
+
+    <p class="elsewhere">You can also find my code on <a href={person.github}>GitHub</a>.</p>
+  </div>
+</section>
+
+<style>
+  .contact { padding-bottom: var(--space-xl); }
+  .form { display: grid; gap: var(--space-m); max-width: 46rem; }
+  @media (min-width: 40rem) { .form { grid-template-columns: 1fr 1fr; } .full { grid-column: 1 / -1; } }
+  .field { display: grid; gap: 0.4rem; }
+  label { font-weight: 600; font-size: var(--step--1); }
+  input, textarea {
+    font: inherit; color: var(--text); background: var(--surface);
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75em 0.9em; width: 100%;
+  }
+  input:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--danger); }
+  textarea { resize: vertical; min-height: 9rem; }
+  .trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+  .submit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-m); }
+  .status { color: var(--muted); }
+  .status[data-kind="ok"] { color: var(--ok); }
+  .status[data-kind="error"] { color: var(--danger); }
+  .elsewhere { margin-top: var(--space-l); color: var(--muted); }
+</style>
+
+<script>
+  import { initContact } from "../scripts/contact";
+  const form = document.querySelector<HTMLFormElement>("[data-contact]");
+  if (form) initContact(form);
+</script>

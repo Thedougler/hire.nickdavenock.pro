@@ -1,0 +1,31 @@
+{
+  "name": "portfolio",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && node scripts/precompress.mjs dist",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@huggingface/transformers": "^4.3.2",
+    "astro": "^7.5.2",
+    "web-vitals": "^6.2.3"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
+    "@lhci/cli": "^0.18.0",
+    "@playwright/test": "^1.65.1",
+    "happy-dom": "^21.0.4",
+    "playwright": "^1.65.1",
+    "playwright-core": "^1.65.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

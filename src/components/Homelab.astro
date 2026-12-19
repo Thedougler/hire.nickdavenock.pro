@@ -1,0 +1,109 @@
+---
+import { requestPath, deliveryPath, person } from "../data/site";
+---
+<section id="homelab" aria-labelledby="homelab-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="homelab-title">The homelab</h2>
+      <p>
+        Four machines, one Kubernetes cluster, and everything about it declared in Git. This page is part of it: below is
+        the path your request just took, and the path every change takes to get here.
+      </p>
+    </div>
+
+    <div class="explorer" data-explorer>
+      <div class="stack" role="tablist" aria-label="Request path, from your browser to this page" aria-orientation="vertical">
+        {requestPath.map((layer, i) => (
+          <button
+            class="layer"
+            role="tab"
+            id={`layer-${layer.id}`}
+            aria-controls={`layer-panel-${layer.id}`}
+            aria-selected={i === 0 ? "true" : "false"}
+            tabindex={i === 0 ? 0 : -1}
+            data-layer={layer.id}
+            style={`--i: ${i}`}
+          >
+            <span class="layer-name">{layer.name}</span>
+            <span class="layer-live" data-live={layer.id}></span>
+          </button>
+        ))}
+        <span class="packet" aria-hidden="true"></span>
+      </div>
+      <div class="panels">
+        {requestPath.map((layer, i) => (
+          <div class="panel" role="tabpanel" id={`layer-panel-${layer.id}`} aria-labelledby={`layer-${layer.id}`} hidden={i !== 0}>
+            <h3>{layer.name}</h3>
+            <p>{layer.body}</p>
+          </div>
+        ))}
+        <button class="button replay" type="button" data-replay>Replay the request</button>
+      </div>
+    </div>
+
+    <div class="delivery">
+      <h3>How a change reaches production</h3>
+      <ol>
+        {deliveryPath.map((s) => (
+          <li><strong>{s.name}.</strong> {s.body}</li>
+        ))}
+      </ol>
+      <p class="muted">
+        Nothing reaches the cluster that has not passed CI, and every step above is itself code in a repository.
+        Want the numbers? The <a href={person.showcase}>live dashboard</a> shows the cluster right now.
+      </p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .explorer { display: grid; gap: var(--space-l); align-items: center; }
+  @media (min-width: 52rem) { .explorer { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
+
+  /* Mobile first: a plain vertical list of layers. Wider screens tilt it into an isometric stack. */
+  .stack { position: relative; display: grid; gap: 0.6rem; perspective: 1400px; }
+  .layer {
+    position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+    width: 100%; text-align: left; cursor: pointer;
+    padding: 1.05rem 1.2rem; border-radius: var(--radius);
+    border: 1px solid var(--line); background: var(--surface); color: var(--text);
+    font: inherit;
+    transition: transform 420ms cubic-bezier(0.2, 0.7, 0.1, 1), border-color 200ms ease, background-color 200ms ease;
+  }
+  .layer-name { font: 600 var(--step-0) / 1.2 var(--font-display); }
+  .layer-live { color: var(--muted); font-size: var(--step--1); }
+  .layer[aria-selected="true"] { border-color: var(--accent); background: var(--surface-2); }
+  .layer.lit { border-color: var(--accent); }
+
+  /* Wider screens tilt the list into a stack of plates: each layer sits in front of the one below it, so the request
+     visibly travels down through the stack. The text stays horizontal enough to read. */
+  @media (min-width: 52rem) and (prefers-reduced-motion: no-preference) {
+    .stack { gap: 0.9rem; transform-style: preserve-3d; transform: rotateX(22deg) rotateY(-16deg); padding-block: 1rem; }
+    .layer {
+      min-height: 4.75rem;
+      transform: translateZ(calc((3 - var(--i)) * 28px));
+      box-shadow: 0 22px 32px -22px rgb(0 0 0 / 0.75);
+    }
+    .layer:hover, .layer[aria-selected="true"] { transform: translateZ(calc((3 - var(--i)) * 28px + 12px)); }
+  }
+
+  .packet {
+    position: absolute; left: 0; top: 0; width: 0.7rem; height: 0.7rem; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 1rem var(--accent); opacity: 0; pointer-events: none;
+  }
+  .panels { min-height: 12rem; }
+  .panel h3 { margin-bottom: 0.5em; }
+  .panel p { color: var(--muted); max-width: 46ch; }
+  .replay { margin-top: var(--space-m); }
+
+  .delivery { margin-top: var(--space-xl); max-width: var(--measure); }
+  .delivery h3 { margin-bottom: var(--space-s); }
+  .delivery ol { padding-left: 1.3em; margin: 0 0 var(--space-m); display: grid; gap: 0.6em; }
+  .delivery li::marker { color: var(--accent); font-family: var(--font-display); font-weight: 600; }
+</style>
+
+<script>
+  import { initExplorer } from "../scripts/explorer";
+  const root = document.querySelector<HTMLElement>("[data-explorer]");
+  if (root) initExplorer(root);
+</script>

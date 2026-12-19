@@ -1,0 +1,15 @@
+---
+import { build } from "../data/build";
+import { person } from "../data/site";
+---
+<footer class="footer">
+  <div class="wrap row">
+    <p>{person.name}. Built with Astro and Go, served from my own cluster.</p>
+    <p class="build">Build <span data-commit>{build.commit}</span>, {build.date}</p>
+  </div>
+</footer>
+
+<style>
+  .footer { border-top: 1px solid var(--line); padding-block: var(--space-m); color: var(--muted); font-size: var(--step--1); }
+  .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-s); }
+</style>

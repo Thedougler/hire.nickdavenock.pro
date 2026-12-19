@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# The project's checks, the same ones CI runs.
+set -euo pipefail
+mise run test
+mise run e2e

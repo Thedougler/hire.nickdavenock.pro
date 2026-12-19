@@ -1,0 +1,29 @@
+---
+import { person } from "../data/site";
+---
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="wordmark" href="#top">{person.name}</a>
+    <nav aria-label="Sections">
+      <ul>
+        <li><a href="#homelab">Homelab</a></li>
+        <li><a href="#work">Projects</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    position: sticky; top: 0; z-index: 5;
+    background: color-mix(in oklab, var(--bg) 82%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid color-mix(in oklab, var(--line) 60%, transparent);
+  }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); min-height: 3.5rem; }
+  .wordmark { font: 650 var(--step-0) / 1 var(--font-display); text-decoration: none; font-variation-settings: "wdth" 85; }
+  ul { display: flex; gap: clamp(0.9rem, 3vw, 2rem); list-style: none; margin: 0; padding: 0; }
+  nav a { text-decoration: none; color: var(--muted); font-size: var(--step--1); }
+  nav a:hover { color: var(--text); }
+</style>
