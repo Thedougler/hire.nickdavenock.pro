@@ -40,7 +40,7 @@ mise run lighthouse   # Lighthouse CI budgets (lighthouserc.cjs)
 ```
 
 To refresh the visual baselines after an intended change, run the `ci` workflow by hand with **update-snapshots**
-ticked. Then commit the `tests/e2e/__screenshots__/` from its `playwright-report` artifact.
+ticked. It renders them on the CI runner and pushes them to the branch `update-visual-baselines` for review.
 
 ## Ship
 

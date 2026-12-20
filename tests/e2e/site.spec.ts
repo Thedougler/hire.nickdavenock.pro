@@ -135,6 +135,9 @@ test.describe("visual", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await open(page);
     await page.waitForLoadState("networkidle");
+    // The fonts use font-display: optional, so a first visit may keep the fallback; the second load uses the cache.
+    await page.reload();
+    await page.waitForLoadState("networkidle");
     await page.evaluate(() => document.fonts.ready);
     await expect(page).toHaveScreenshot("page.png", {
       fullPage: true,
