@@ -37,6 +37,8 @@ test("security headers are set", async ({ page }) => {
 });
 
 test("no serious accessibility problems", async ({ page }) => {
+  // Live figures fade in; mid-fade text has less contrast than it settles at, so check the settled page.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
   await page.waitForLoadState("networkidle");
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
