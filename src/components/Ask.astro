@@ -15,8 +15,8 @@ const suggestions = [
 
     <div class="ask" data-ask>
       <p class="intro">
-        Two AI models answer here, running entirely in your browser: no server, no API key, and nothing you type leaves
-        your device.
+        AI answers here, running entirely in your browser: no server, no API key, and nothing you type leaves your
+        device.
       </p>
 
       <ul class="models" aria-label="AI models in your browser">
@@ -29,7 +29,8 @@ const suggestions = [
             <button class="button" type="button" data-start hidden>Turn on (35 MB)</button>
           </span>
         </li>
-        <li class="model" data-model="generate">
+        <!-- The language model is behind the `llm` feature flag (src/scripts/flags.ts) until it's ready. -->
+        <li class="model" data-model="generate" hidden>
           <span class="led" data-led></span>
           <span class="name">{GENERATOR.name}</span>
           <span class="state"><span data-state aria-live="polite">A language model that writes the answer on your GPU.</span> <span class="detail" data-detail></span></span>

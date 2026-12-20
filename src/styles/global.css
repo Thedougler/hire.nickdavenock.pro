@@ -113,3 +113,5 @@ section > .wrap > h2 { margin-bottom: var(--space-l); }
 .notice h1 { font-size: var(--step-3); letter-spacing: -0.03em; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* `hidden` always wins, even over components that set their own display (buttons, grid rows). */
+[hidden] { display: none !important; }

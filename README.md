@@ -12,9 +12,10 @@ served from his homelab's Kubernetes cluster.
     deploys, CI jobs and merged pull requests.
   - "Ask about my homelab" answers from public-safe write-ups (`src/data/knowledge.ts`) and the cluster's live public
     figures. Keyword search works at once; an embedding model (`Xenova/bge-small-en-v1.5`) loads by itself near the
-    section and finds answers by meaning. On request, a language model (Qwen3.5 0.8B) runs on the visitor's GPU with
-    WebGPU and writes each answer from the passages search found, with those passages shown underneath. Both run
-    in the browser through Transformers.js.
+    section and finds answers by meaning, in the browser through Transformers.js.
+  - In progress, behind the `llm` feature flag: a language model (Qwen3.5 0.8B) that runs on the visitor's GPU with
+    WebGPU and writes each answer from the passages search found. Open the site with `?llm=on` to try it in your
+    browser (remembered there) and `?llm=off` to hide it again; visitors never see it.
   - The contact form sends no email address to the page.
 - **Server** (`server/`): Go, a single static binary with the build embedded, serving precompressed files.
   - Listeners: the site on `:8080`; `/healthz` and Prometheus `/metrics` on `:9090`.

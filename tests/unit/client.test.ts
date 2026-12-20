@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { hopValues, timing, fetchTrace } from "../../src/scripts/trace";
 import { stats } from "../../src/scripts/live";
+import { flagOn } from "../../src/scripts/flags";
 import { validate } from "../../src/scripts/contact";
 import { referrerHost } from "../../src/scripts/rum";
 
@@ -31,6 +32,27 @@ describe("live stats", () => {
     expect(stats({ uptime_7d_ratio: 1 })[0].value).toBe("100%");
     expect(stats({})).toEqual([]);
     expect(stats({ machines_online: 4, deploys_day: Number.NaN })).toEqual([]);
+  });
+});
+
+describe("feature flags", () => {
+  const memory = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  };
+  it("is off unless asked for, and remembers ?flag=on until ?flag=off", () => {
+    const store = memory();
+    expect(flagOn("llm", "", store)).toBe(false);
+    expect(flagOn("llm", "?llm=on", store)).toBe(true);
+    expect(flagOn("llm", "?q=anything", store)).toBe(true);
+    expect(flagOn("llm", "?llm=off", store)).toBe(false);
+    expect(flagOn("llm", "", store)).toBe(false);
+  });
+  it("ignores other values and still works for one page when storage is blocked", () => {
+    expect(flagOn("llm", "?llm=yes", memory())).toBe(false);
+    const blocked = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); }, removeItem: () => {} };
+    expect(flagOn("llm", "?llm=on", blocked)).toBe(true);
+    expect(flagOn("llm", "", blocked)).toBe(false);
   });
 });
 

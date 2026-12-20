@@ -2,9 +2,11 @@
 // - keyword search answers at once;
 // - the embedding model loads by itself about a screen before the section and then finds answers by meaning;
 // - the language model runs only when the visitor turns it on, then writes each answer from the passages search found,
-//   streaming on their GPU. A question without a matching passage never reaches it.
+//   streaming on their GPU. A question without a matching passage never reaches it. It sits behind the `llm` feature
+//   flag (flags.ts) until it's ready: without the flag its row stays hidden and its worker is never fetched.
 import { passages as written, type Passage } from "../../data/knowledge";
 import { fetchLive } from "../live";
+import { flagOn } from "../flags";
 import { KeywordIndex, answerFrom, livePassages, semanticRank, type Answer } from "./search";
 import { GENERATOR } from "./prompt";
 
@@ -267,6 +269,8 @@ export function initAsk(root: HTMLElement): void {
     embedRow.start.hidden = false;
   }
 
+  if (!flagOn("llm")) return;
+  root.querySelector<HTMLElement>('[data-model="generate"]')!.hidden = false;
   if ("gpu" in navigator && typeof Worker === "function") generateRow.start.hidden = false;
   else generateRow.state.textContent = "Needs WebGPU, which this browser doesn't have.";
 }

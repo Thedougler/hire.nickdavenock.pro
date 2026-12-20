@@ -94,6 +94,17 @@ test("asking a question answers from the write-ups", async ({ page }) => {
   await expect(page.locator("[data-ask-result]")).toContainText("I don't have a write-up");
 });
 
+test("the language model stays hidden unless its feature flag is on", async ({ page }) => {
+  await open(page);
+  await expect(page.locator('[data-model="generate"]')).toBeHidden();
+  await page.goto("/?llm=on");
+  await expect(page.locator('[data-model="generate"]')).toBeVisible();
+  await page.goto("/");
+  await expect(page.locator('[data-model="generate"]'), "the flag is remembered").toBeVisible();
+  await page.goto("/?llm=off");
+  await expect(page.locator('[data-model="generate"]')).toBeHidden();
+});
+
 test("the AI model falls back to keywords when it can't load", async ({ page }) => {
   await open(page);
   await page.locator("#ask").scrollIntoViewIfNeeded();
