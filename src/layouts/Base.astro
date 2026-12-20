@@ -1,7 +1,6 @@
 ---
-import "@fontsource-variable/bricolage-grotesque/standard.css";
-import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 import "../styles/global.css";
+import { fontFaces, preload } from "./fonts";
 import { person } from "../data/site";
 
 interface Props { title: string; description: string }
@@ -22,6 +21,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {preload.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
+    <style set:html={fontFaces} is:inline></style>
     <script type="application/ld+json" set:html={JSON.stringify({
       "@context": "https://schema.org",
       "@type": "Person",

@@ -8,10 +8,13 @@ test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
 test("the AI model loads and answers by meaning", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "one size is enough for the model");
   test.setTimeout(180_000);
+  const logs: string[] = [];
+  page.on("console", (m) => logs.push(`${m.type()}: ${m.text()}`));
+  page.on("requestfailed", (r) => logs.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
   await page.route("**/api/live", (r) => r.fulfill({ json: {} }));
   await page.goto("/");
   await page.getByRole("button", { name: "Turn on the AI model" }).click();
-  await expect(page.locator("[data-ask-engine]")).toContainText("The AI model is on", { timeout: 150_000 });
+  await expect(page.locator("[data-ask-engine]"), logs.join("\n")).toContainText("The AI model is on", { timeout: 150_000 });
   // No shared keywords with the answer's text: only a model that understands meaning gets this right.
   await page.getByLabel("Your question").fill("If a server freezes, who fixes it?");
   await page.keyboard.press("Enter");

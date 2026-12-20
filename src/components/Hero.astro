@@ -35,12 +35,13 @@ import { person } from "../data/site";
     max-width: 17ch;
     font-variation-settings: "wdth" 82;
   }
-  /* The page's one entrance: the headline widens into place as the fonts arrive. */
+  /* The page's one entrance: the headline rises into place. Opacity and transform only, so it never moves the
+     layout (animating the font's width would re-wrap the lines and shift everything below). */
   @media (prefers-reduced-motion: no-preference) {
-    .headline { animation: settle 1100ms cubic-bezier(0.2, 0.7, 0.1, 1) both; }
+    .headline { animation: settle 900ms cubic-bezier(0.2, 0.7, 0.1, 1) both; }
     @keyframes settle {
-      from { font-variation-settings: "wdth" 75; letter-spacing: -0.045em; opacity: 0; }
-      to { font-variation-settings: "wdth" 82; letter-spacing: -0.03em; opacity: 1; }
+      from { opacity: 0; transform: translateY(0.18em); }
+      to { opacity: 1; transform: none; }
     }
   }
   .lede { margin-top: var(--space-m); font-size: var(--step-1); line-height: 1.5; color: color-mix(in oklab, var(--text) 88%, var(--muted)); }
@@ -51,7 +52,10 @@ import { person } from "../data/site";
     margin-top: var(--space-l); padding-top: var(--space-m);
     border-top: 1px solid var(--line);
     color: var(--muted); font-size: var(--step--1); max-width: var(--measure);
+    /* Room for the live sentence, which replaces the placeholder after load, so nothing below it moves. */
+    min-height: calc(var(--space-m) + 4 * 1.6em);
   }
+  @media (min-width: 40rem) { .trace { min-height: calc(var(--space-m) + 3 * 1.6em); } }
   .trace strong { color: var(--text); font-weight: 600; }
   .dot { flex: none; width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--line); transform: translateY(-0.05em); }
   .trace[data-state="live"] .dot { background: var(--accent); box-shadow: 0 0 0 0.25em color-mix(in oklab, var(--accent) 25%, transparent); }

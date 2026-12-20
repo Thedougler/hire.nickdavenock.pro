@@ -132,6 +132,7 @@ export function initAsk(root: HTMLElement): void {
         pending.get(msg.id)?.(msg.vectors);
         pending.delete(msg.id);
       } else if (msg.type === "error") {
+        console.error(`AI model failed to start: ${msg.message}`);
         progress.hidden = true;
         engine.textContent = "The AI model couldn't start in this browser, so answers keep using keyword matching.";
         modelButton.hidden = true;

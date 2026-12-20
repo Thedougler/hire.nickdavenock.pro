@@ -112,6 +112,24 @@ test("web vitals are reported to the server", async ({ page }) => {
   await expect.poll(() => beacons.some((b) => b.includes('"name":"TTFB"'))).toBe(true);
 });
 
+test("the layout doesn't shift while loading on a slow phone connection", async ({ page, context }) => {
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 300, downloadThroughput: 100_000, uploadThroughput: 50_000 });
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await page.addInitScript(() => {
+    (window as unknown as { cls: number }).cls = 0;
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) {
+        if (!e.hadRecentInput) (window as unknown as { cls: number }).cls += e.value;
+      }
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await open(page);
+  await page.waitForTimeout(6000);
+  expect(await page.evaluate(() => (window as unknown as { cls: number }).cls)).toBeLessThan(0.01);
+});
+
 test.describe("visual", () => {
   test("whole page", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
