@@ -48,3 +48,8 @@ ticked. It renders them on the CI runner and pushes them to the branch `update-v
 BuildKit, and the build runs the unit tests and the binary's `-smoke` check before anything is pushed. A push to `main`
 publishes a release tag. Flux image automation in homelab-ops then pins its digest and rolls it out
 (`clusters/homelab/apps/production/portfolio/`). Each open pull request also gets a preview on the LAN and tailnet.
+
+The internet reaches the site through homelab-ops' Cloudflare Tunnel `***REMOVED***`
+(`infrastructure/cloudflare/tunnel.tf`, which also owns the `hire` DNS record); the LAN and the tailnet reach the same
+name directly through split DNS. Behind the tunnel every request arrives from the cloudflared pods, so the server reads
+the visitor's address from `Cf-Connecting-Ip`.
