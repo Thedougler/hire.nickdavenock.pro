@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -391,13 +392,25 @@ func TestVisitorSaltRotatesDaily(t *testing.T) {
 	}
 }
 
+// showcaseQuery is the shape every /api/live query must have: one showcase series, optionally a range on it, inside at
+// most one function. A query that names any other series could publish a figure the showcase allowlist doesn't cover.
+var showcaseQuery = regexp.MustCompile(`^(?:[a-z_]+\()?showcase:[a-z0-9_]+:[a-z0-9_]+(?:\[\d+[smhd]\])?\)?$`)
+
+func TestLiveSeriesReadOnlyShowcase(t *testing.T) {
+	for key, q := range liveSeries {
+		if !showcaseQuery.MatchString(q) {
+			t.Errorf("%s: query %q must read exactly one showcase series", key, q)
+		}
+	}
+}
+
 func TestLiveFigures(t *testing.T) {
 	var calls atomic.Int32
 	prom := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
 		q := r.URL.Query().Get("query")
-		if !strings.HasPrefix(q, "showcase:") {
-			t.Errorf("non-showcase query %q", q)
+		if !showcaseQuery.MatchString(q) {
+			t.Errorf("query %q must read exactly one showcase series", q)
 		}
 		switch q {
 		case "showcase:machines_expected:count":

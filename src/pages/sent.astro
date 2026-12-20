@@ -3,8 +3,8 @@ import Base from "../layouts/Base.astro";
 import { person } from "../data/site";
 ---
 <Base title={`Message sent, ${person.name}`} description="Your message was sent.">
-  <main id="main" class="wrap" style="padding-block: 20vh">
-    <h1 style="font-size: var(--step-3)">Sent. Thanks for getting in touch.</h1>
-    <p style="margin-top: 1rem">I'll reply to the address you gave. <a href="/">Back to the home page</a></p>
+  <main id="main" class="wrap notice">
+    <h1>Sent. I'll reply to the address you gave.</h1>
+    <a class="button" href="/">Back to the home page</a>
   </main>
 </Base>

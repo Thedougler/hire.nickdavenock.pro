@@ -1,26 +1,36 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { traceSentence, fetchTrace } from "../../src/scripts/trace";
+import { hopValues, timing, fetchTrace } from "../../src/scripts/trace";
+import { stats } from "../../src/scripts/live";
 import { validate } from "../../src/scripts/contact";
 import { referrerHost } from "../../src/scripts/rum";
 
-describe("trace sentence", () => {
-  it("describes a Cloudflare request", () => {
-    const s = traceSentence({ pod: "portfolio-7d9f", edge: "YVR", nodes: 4, serverMicros: 42, roundTripMs: 83.6 });
-    expect(s).toContain("entered Cloudflare in <strong>YVR</strong>");
-    expect(s).toContain("pod <strong>portfolio-7d9f</strong>");
-    expect(s).toContain("42 µs");
-    expect(s).toContain("84 ms");
+describe("trace", () => {
+  it("labels each hop of a Cloudflare request and times it", () => {
+    const t = { pod: "portfolio-7d9f", edge: "YVR", nodes: 4, serverMicros: 42, roundTripMs: 83.6 };
+    expect(hopValues(t)).toEqual({ edge: "YVR", tunnel: "", pod: "portfolio-7d9f" });
+    expect(timing(t)).toBe("The server answered in 42 µs; the round trip took 84 ms.");
   });
-  it("describes a LAN request and escapes values", () => {
-    const s = traceSentence({ pod: "<img src=x>", edge: null, nodes: null, serverMicros: 2500, roundTripMs: 3 });
-    expect(s).toContain("directly, without Cloudflare");
-    expect(s).not.toContain("<img");
-    expect(s).toContain("2.5 ms");
+  it("marks Cloudflare unused for a LAN request and switches to milliseconds", () => {
+    const t = { pod: "portfolio-7d9f", edge: null, nodes: null, serverMicros: 2500, roundTripMs: 3 };
+    expect(hopValues(t)).toEqual({ edge: "Not used", tunnel: "Not used", pod: "portfolio-7d9f" });
+    expect(timing(t)).toContain("2.5 ms");
   });
   it("returns null when the API fails", async () => {
     expect(await fetchTrace((async () => new Response("", { status: 500 })) as typeof fetch)).toBeNull();
     expect(await fetchTrace((async () => { throw new Error("offline"); }) as typeof fetch)).toBeNull();
+  });
+});
+
+describe("live stats", () => {
+  it("formats the headline figures in page order", () => {
+    const shown = stats({ pull_requests_merged: 2213, uptime_7d_ratio: 0.999431, machines_online: 4, machines_expected: 4, check_response_seconds: 0.0384 });
+    expect(shown.map((s) => [s.id, s.value])).toEqual([["uptime", "99.94%"], ["machines", "4/4"], ["response", "38 ms"], ["prs", "2,213"]]);
+  });
+  it("shows a perfect week as 100% and leaves out missing or broken figures", () => {
+    expect(stats({ uptime_7d_ratio: 1 })[0].value).toBe("100%");
+    expect(stats({})).toEqual([]);
+    expect(stats({ machines_online: 4, deploys_day: Number.NaN })).toEqual([]);
   });
 });
 

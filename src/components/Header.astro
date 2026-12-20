@@ -7,6 +7,7 @@ import { person } from "../data/site";
     <nav aria-label="Sections">
       <ul>
         <li><a href="#homelab">Homelab</a></li>
+        <li><a href="#ask">Ask</a></li>
         <li><a href="#work">Projects</a></li>
         <li><a href="#contact">Contact</a></li>
       </ul>
@@ -17,13 +18,19 @@ import { person } from "../data/site";
 <style>
   .site-header {
     position: sticky; top: 0; z-index: 5;
-    background: color-mix(in oklab, var(--bg) 82%, transparent);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid color-mix(in oklab, var(--line) 60%, transparent);
+    background: color-mix(in oklab, var(--bg) 80%, transparent);
+    backdrop-filter: saturate(1.4) blur(14px);
+    border-bottom: 1px solid var(--line);
   }
-  .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); min-height: 3.5rem; }
-  .wordmark { font: 650 var(--step-0) / 1 var(--font-display); text-decoration: none; font-variation-settings: "wdth" 85; }
-  ul { display: flex; gap: clamp(0.9rem, 3vw, 2rem); list-style: none; margin: 0; padding: 0; }
-  nav a { text-decoration: none; color: var(--muted); font-size: var(--step--1); }
-  nav a:hover { color: var(--text); }
+  /* The rule under the bar appears only once the page scrolls under it. */
+  @supports (animation-timeline: scroll()) {
+    .site-header { border-bottom-color: transparent; animation: edge linear both; animation-timeline: scroll(); animation-range: 0 4rem; }
+    @keyframes edge { to { border-bottom-color: var(--line); } }
+  }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); min-height: 3.25rem; }
+  .wordmark { font-weight: 650; letter-spacing: -0.02em; text-decoration: none; white-space: nowrap; }
+  ul { display: flex; gap: clamp(0.85rem, 3vw, 1.75rem); list-style: none; margin: 0; padding: 0; }
+  nav a { text-decoration: none; color: var(--muted); font-size: var(--step--1); transition: color 150ms; }
+  nav a:hover { color: var(--ink); }
+  @media (max-width: 26rem) { nav li:nth-child(2) { display: none; } }
 </style>

@@ -1,93 +1,115 @@
-/* Tokens. One calm dark theme with one accent: sodium-lamp amber, the colour of a status light on a rack. */
+/* Tokens. The page is monochrome; colour only ever means the cluster is talking, borrowed from a switch port's
+   LEDs: green is a link that's up, amber is traffic in flight. Light by default, dark when the visitor's system is. */
 :root {
-  --bg: #13202b;
-  --surface: #1a2b38;
-  --surface-2: #213545;
-  --line: #2b3e4d;
-  --text: #e6edf2;
-  --muted: #9aacb9;
-  --accent: #f0b45b;
-  --accent-ink: #1b1305;
-  --ok: #7fd1a8;
-  --danger: #ff9c8a;
+  color-scheme: light dark;
+  --bg: #fcfcfd;
+  --raise: #f1f2f4;
+  --line: #e1e3e7;
+  --ink: #121418;
+  --muted: #5a616c;
+  --faint: #b9bec6;
+  --up: #0f7f58;
+  --activity: #c06400;
+  --danger: #c0362c;
 
-  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
+  --font: "Mona Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* A modular scale (ratio 1.25) from a fluid base: 17px on phones to 19px on wide screens. */
-  --step--1: clamp(0.85rem, 0.82rem + 0.15vw, 0.95rem);
-  --step-0: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
-  --step-1: clamp(1.33rem, 1.24rem + 0.4vw, 1.48rem);
-  --step-2: clamp(1.66rem, 1.5rem + 0.75vw, 1.85rem);
-  --step-3: clamp(2.07rem, 1.8rem + 1.3vw, 2.6rem);
-  --step-4: clamp(2.6rem, 2rem + 3vw, 4.4rem);
+  /* A modular scale (about 1.25) on a fluid base: 16px on phones to 18px on wide screens. */
+  --step--1: clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem);
+  --step-0: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+  --step-1: clamp(1.1875rem, 1.12rem + 0.35vw, 1.375rem);
+  --step-2: clamp(1.5rem, 1.38rem + 0.6vw, 1.875rem);
+  --step-3: clamp(1.875rem, 1.6rem + 1.4vw, 2.75rem);
+  --step-4: clamp(2.5rem, 1.8rem + 3.4vw, 4.75rem);
 
+  --space-xs: 0.5rem;
   --space-s: clamp(0.75rem, 0.7rem + 0.25vw, 1rem);
   --space-m: clamp(1.25rem, 1.1rem + 0.6vw, 1.75rem);
-  --space-l: clamp(2.5rem, 2rem + 2vw, 4rem);
-  --space-xl: clamp(4rem, 3rem + 5vw, 8rem);
+  --space-l: clamp(2.25rem, 1.8rem + 2vw, 3.5rem);
+  --space-xl: clamp(5rem, 3.5rem + 6vw, 9rem);
 
-  --measure: 66ch;
-  --wide: 72rem;
+  --measure: 60ch;
+  --wide: 68rem;
   --radius: 10px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
 
-  color-scheme: dark;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0c0e11;
+    --raise: #15181c;
+    --line: #262a30;
+    --ink: #eceef1;
+    --muted: #979ea9;
+    --faint: #3b4048;
+    --up: #3ccf8e;
+    --activity: #f5a524;
+    --danger: #ff8b7e;
+  }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: none; text-size-adjust: none; scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; animation-delay: 0ms !important; transition-delay: 0ms !important; }
+}
 
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-body);
+  color: var(--ink);
+  font-family: var(--font);
   font-size: var(--step-0);
-  line-height: 1.6;
+  line-height: 1.55;
   font-kerning: normal;
-  font-variant-numeric: tabular-nums;
-  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3 {
-  font-family: var(--font-display);
-  line-height: 1.1;
-  letter-spacing: -0.015em;
-  margin: 0;
-  text-wrap: balance;
-}
-h2 { font-size: var(--step-3); font-weight: 650; font-variation-settings: "wdth" 90; }
-h3 { font-size: var(--step-1); font-weight: 600; }
+h1, h2, h3 { line-height: 1.1; margin: 0; text-wrap: balance; font-weight: 650; }
+h2 { font-size: var(--step-3); letter-spacing: -0.03em; }
+h3 { font-size: var(--step-1); letter-spacing: -0.015em; font-weight: 600; }
 p { margin: 0; text-wrap: pretty; }
-p + p { margin-top: 0.9em; }
+p + p { margin-top: 0.8em; }
+::selection { background: color-mix(in oklab, var(--up) 28%, transparent); }
 
-a { color: var(--text); text-decoration-color: color-mix(in oklab, var(--accent) 70%, transparent); text-decoration-thickness: 0.08em; text-underline-offset: 0.2em; }
-a:hover { text-decoration-color: var(--accent); }
+a { color: inherit; text-decoration-color: var(--faint); text-decoration-thickness: 1px; text-underline-offset: 0.22em; transition: text-decoration-color 150ms; }
+a:hover { text-decoration-color: currentColor; }
 
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
 
 .skip { position: absolute; left: -9999px; }
-.skip:focus { left: var(--space-s); top: var(--space-s); background: var(--accent); color: var(--accent-ink); padding: 0.5em 1em; z-index: 10; }
+.skip:focus { left: var(--space-s); top: var(--space-s); background: var(--ink); color: var(--bg); padding: 0.5em 1em; z-index: 10; }
 
 .wrap { width: min(100% - 2 * var(--space-m), var(--wide)); margin-inline: auto; }
-.prose { max-width: var(--measure); }
-.muted { color: var(--muted); }
-
-section { padding-block: var(--space-xl) 0; scroll-margin-top: 4rem; }
-.section-head { display: grid; gap: var(--space-s); margin-bottom: var(--space-l); max-width: var(--measure); }
-.section-head p { color: var(--muted); font-size: var(--step-1); line-height: 1.45; }
+section { padding-block: var(--space-xl) 0; scroll-margin-top: 3rem; }
+section > .wrap > h2 { margin-bottom: var(--space-l); }
 
 .button {
-  display: inline-flex; align-items: center; gap: 0.5em;
-  font: 600 var(--step-0) / 1 var(--font-display);
-  padding: 0.85em 1.25em; border-radius: 999px; border: 1px solid var(--line);
-  background: transparent; color: var(--text); text-decoration: none; cursor: pointer;
-  transition: background-color 160ms ease, border-color 160ms ease;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
+  font: 550 var(--step-0) / 1 var(--font);
+  padding: 0.8em 1.2em; border-radius: var(--radius); border: 1px solid var(--line);
+  background: transparent; color: var(--ink); text-decoration: none; cursor: pointer;
+  transition: background-color 150ms, border-color 150ms, transform 150ms var(--ease-out);
 }
 .button:hover { border-color: var(--muted); }
-.button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.button.primary:hover { background: color-mix(in oklab, var(--accent) 88%, white); }
-.button[disabled] { opacity: 0.6; cursor: progress; }
+.button:active { transform: translateY(1px); }
+.button.primary { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.button.primary:hover { background: color-mix(in oklab, var(--ink) 84%, var(--bg)); }
+.button[disabled] { opacity: 0.55; cursor: progress; }
+
+/* A status LED: idle grey, green once its link is up, amber while traffic passes. */
+.led {
+  display: inline-block; flex: none; width: 0.625rem; height: 0.625rem; border-radius: 50%;
+  background: var(--faint);
+  transition: background-color 200ms, box-shadow 200ms;
+}
+.led[data-up] { background: var(--up); box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--up) 18%, transparent); }
+.led[data-busy] { background: var(--activity); box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--activity) 22%, transparent); animation: blink 900ms steps(2, jump-none) infinite; }
+@keyframes blink { 50% { opacity: 0.35; } }
+
+/* Short pages (404, sent): one sentence and the way back. */
+.notice { padding-block: 22vh; display: grid; gap: var(--space-m); justify-items: start; }
+.notice h1 { font-size: var(--step-3); letter-spacing: -0.03em; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

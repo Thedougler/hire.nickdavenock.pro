@@ -6,16 +6,19 @@ served from his homelab's Kubernetes cluster.
 ## What's in it
 
 - **Site** (`src/`): Astro, static, mobile first. Each interactive section loads its own small script.
-  - The live request trace (`/api/trace`) shows the Cloudflare location and the pod that answered each visit.
-  - The request-path explorer is an accessible tab list, tilted into a 3D stack on wide screens.
+  - The hero draws the path each visit took (`/api/trace`): the Cloudflare location, the tunnel, the gateway and the
+    pod that answered, as an accessible tab list that lights up hop by hop.
+  - The homelab section shows live reliability figures (`/api/live`): 7-day uptime, machines up, response time,
+    deploys, CI jobs and merged pull requests.
   - "Ask about my homelab" answers from public-safe write-ups (`src/data/knowledge.ts`) and the cluster's live public
-    figures. Keyword search works at once. On request, an embedding model (`Xenova/bge-small-en-v1.5`) runs in the
-    browser through Transformers.js, on WebGPU when it's available and WebAssembly otherwise. Answers are always
-    passages that were written and checked, never generated text.
+    figures. Keyword search works at once; an embedding model (`Xenova/bge-small-en-v1.5`) loads by itself near the
+    section and finds answers by meaning. On request, a language model (Qwen3.5 0.8B) runs on the visitor's GPU with
+    WebGPU and writes each answer from the passages search found, with those passages shown underneath. Both run
+    in the browser through Transformers.js.
   - The contact form sends no email address to the page.
 - **Server** (`server/`): Go, a single static binary with the build embedded, serving precompressed files.
   - Listeners: the site on `:8080`; `/healthz` and Prometheus `/metrics` on `:9090`.
-  - `/api/live` reads only the approved showcase series from Prometheus.
+  - `/api/live` reads only the approved showcase series from Prometheus, one series per query.
   - `/api/contact` turns a message into a short-lived Alertmanager alert, which homelab-ops routes to Nick's phone.
   - `/api/rum` turns Web Vitals and page views into Prometheus metrics, with no cookies.
 

@@ -1,14 +1,21 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-// Live figures come from the cluster's Prometheus in production; tests serve a fixed set so answers are stable.
-const LIVE = { machines_online: 4, machines_expected: 4, pods_running: 212, workloads: 87, at: "2026-12-19T00:00:00Z" };
+// Live figures come from the cluster's Prometheus in production; tests serve a fixed set so answers are stable. The
+// Hugging Face Hub is blocked, so the model that starts loading near the Ask section fails fast and answers stay on
+// keyword matching; model.spec.ts covers the real model.
+const LIVE = {
+  machines_online: 4, machines_expected: 4, pods_running: 212, workloads: 87,
+  uptime_7d_ratio: 0.9994, check_response_seconds: 0.038, deploys_day: 12, ci_jobs_day: 140, pull_requests_merged: 2213,
+  at: "2026-12-19T00:00:00Z",
+};
 
 async function open(page: Page) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.route("**/api/live", (r) => r.fulfill({ json: LIVE }));
+  await page.route("https://huggingface.co/**", (r) => r.abort());
   await page.goto("/");
   return errors;
 }
@@ -45,7 +52,23 @@ test("nothing overflows sideways", async ({ page }) => {
 test("the live trace names the pod that answered", async ({ page }) => {
   await open(page);
   await expect(page.locator("[data-trace]")).toHaveAttribute("data-state", "live");
-  await expect(page.locator("[data-trace-text]")).toContainText("answered by pod");
+  await expect(page.locator('[data-value="pod"]')).not.toBeEmpty();
+  await expect(page.locator("[data-trace-text]")).toContainText("The server answered in");
+});
+
+test("the homelab shows its live reliability figures", async ({ page }) => {
+  await open(page);
+  const stats = page.locator("[data-stats]");
+  await expect(stats).toBeVisible();
+  await expect(stats.locator('[data-stat="uptime"] dd')).toHaveText("99.94%");
+  await expect(stats.locator('[data-stat="prs"] dd')).toHaveText("2,213");
+});
+
+test("the live figures stay hidden when the cluster can't be reached", async ({ page }) => {
+  await page.route("**/api/live", (r) => r.fulfill({ status: 503, json: { message: "Live figures are unavailable." } }));
+  await page.goto("/");
+  await expect(page.locator("[data-trace]")).toHaveAttribute("data-state", "live");
+  await expect(page.locator("[data-stats]")).toBeHidden();
 });
 
 test("the request path explorer works from the keyboard", async ({ page }) => {
@@ -72,10 +95,9 @@ test("asking a question answers from the write-ups", async ({ page }) => {
 });
 
 test("the AI model falls back to keywords when it can't load", async ({ page }) => {
-  await page.route("https://huggingface.co/**", (r) => r.abort());
   await open(page);
-  await page.getByRole("button", { name: "Turn on the AI model" }).click();
-  await expect(page.locator("[data-ask-engine]")).toContainText("couldn't start", { timeout: 30_000 });
+  await page.locator("#ask").scrollIntoViewIfNeeded();
+  await expect(page.locator('[data-model="embed"] [data-state]')).toContainText("Couldn't start", { timeout: 30_000 });
   await page.getByRole("button", { name: "How are backups done?" }).click();
   await expect(page.locator("[data-ask-result]")).toContainText("off-site");
 });
@@ -141,7 +163,7 @@ test.describe("visual", () => {
     await page.evaluate(() => document.fonts.ready);
     await expect(page).toHaveScreenshot("page.png", {
       fullPage: true,
-      mask: [page.locator("[data-trace]"), page.locator(".layer-live"), page.locator(".footer .build")],
+      mask: [page.locator("[data-trace]"), page.locator("[data-commit]"), page.locator('[data-model="embed"]')],
     });
   });
 });

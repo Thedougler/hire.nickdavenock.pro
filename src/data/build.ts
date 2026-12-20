@@ -17,7 +17,4 @@ function readCommit(): string | null {
 }
 
 const commit = readCommit();
-export const build = {
-  commit: commit ? commit.slice(0, 12) : "local",
-  date: new Date().toISOString().slice(0, 10),
-};
+export const build = { commit: commit ? commit.slice(0, 12) : "local" };

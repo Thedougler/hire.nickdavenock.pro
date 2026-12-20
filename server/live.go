@@ -12,25 +12,28 @@ import (
 	"time"
 )
 
-// liveSeries maps the JSON names the page reads to the homelab's public showcase recording rules. Only series on the
-// showcase's approved allowlist (homelab-ops policy/showcase/allowlist.rego) may appear here: they are the figures
-// already public on the live dashboard.
+// liveSeries maps the JSON names the page reads to queries over the homelab's public showcase recording rules. Each
+// query reads exactly one series on the showcase's approved allowlist (homelab-ops policy/showcase/allowlist.rego),
+// the figures already public on the live dashboard, at most wrapped in one function: sum() folds a labelled series
+// into one figure, and avg_over_time() reads its last 7 days (Prometheus keeps no more).
 var liveSeries = map[string]string{
-	"machines_online":              "showcase:machines_online:count",
-	"machines_expected":            "showcase:machines_expected:count",
-	"pods_running":                 "showcase:pods_running:count",
-	"containers_running":           "showcase:containers_running:count",
-	"workloads":                    "showcase:workloads:count",
-	"cpu_used_ratio":               "showcase:cpu_used:ratio",
-	"memory_used_ratio":            "showcase:memory_used:ratio",
-	"uptime_ratio":                 "showcase:uptime:ratio",
-	"deploys_day":                  "showcase:deploys_day:count",
-	"ci_jobs_day":                  "showcase:ci_jobs_day:count",
-	"backups_day":                  "showcase:backups_day:count",
-	"power_watts":                  "showcase:power_watts:sum",
-	"service_checks_passing_ratio": "showcase:service_checks_passing:ratio",
-	"requests_blocked_1h":          "showcase:requests_blocked:count1h",
-	"attacks_1h":                   "showcase:attacks:count1h",
+	"machines_online":        "showcase:machines_online:count",
+	"machines_expected":      "showcase:machines_expected:count",
+	"pods_running":           "showcase:pods_running:count",
+	"containers_running":     "showcase:containers_running:count",
+	"workloads":              "showcase:workloads:count",
+	"cpu_used_ratio":         "showcase:cpu_used:ratio",
+	"memory_used_ratio":      "showcase:memory_used:ratio",
+	"checks_passing_ratio":   "showcase:uptime:ratio",
+	"uptime_7d_ratio":        "avg_over_time(showcase:uptime:ratio[7d])",
+	"check_response_seconds": "showcase:check_response:seconds",
+	"deploys_day":            "showcase:deploys_day:count",
+	"ci_jobs_day":            "showcase:ci_jobs_day:count",
+	"backups_day":            "showcase:backups_day:count",
+	"pull_requests_merged":   "showcase:pull_requests_merged:count",
+	"power_watts":            "showcase:power_watts:sum",
+	"requests_blocked_1h":    "showcase:requests_blocked:count1h",
+	"attacks_1h":             "sum(showcase:attacks:count1h)",
 }
 
 type liveFigures struct {

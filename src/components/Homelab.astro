@@ -1,109 +1,101 @@
 ---
-import { requestPath, deliveryPath, person } from "../data/site";
+import { build } from "../data/build";
+import { capabilities, deliveryPath, person } from "../data/site";
 ---
 <section id="homelab" aria-labelledby="homelab-title">
   <div class="wrap">
-    <div class="section-head">
-      <h2 id="homelab-title">The homelab</h2>
-      <p>
-        Four machines, one Kubernetes cluster, and everything about it declared in Git. This page is part of it: below is
-        the path your request just took, and the path every change takes to get here.
-      </p>
+    <h2 id="homelab-title">The homelab</h2>
+
+    <!-- Live figures from the cluster's Prometheus, the same as the public dashboard; hidden unless they arrive. -->
+    <div class="live" data-stats hidden>
+      <dl class="stats" data-stats-list></dl>
+      <p class="source"><span class="led" data-up></span> Live from <a href={person.showcase}>my public dashboard</a></p>
     </div>
 
-    <div class="explorer" data-explorer>
-      <div class="stack" role="tablist" aria-label="Request path, from your browser to this page" aria-orientation="vertical">
-        {requestPath.map((layer, i) => (
-          <button
-            class="layer"
-            role="tab"
-            id={`layer-${layer.id}`}
-            aria-controls={`layer-panel-${layer.id}`}
-            aria-selected={i === 0 ? "true" : "false"}
-            tabindex={i === 0 ? 0 : -1}
-            data-layer={layer.id}
-            style={`--i: ${i}`}
-          >
-            <span class="layer-name">{layer.name}</span>
-            <span class="layer-live" data-live={layer.id}></span>
-          </button>
-        ))}
-        <span class="packet" aria-hidden="true"></span>
-      </div>
-      <div class="panels">
-        {requestPath.map((layer, i) => (
-          <div class="panel" role="tabpanel" id={`layer-panel-${layer.id}`} aria-labelledby={`layer-${layer.id}`} hidden={i !== 0}>
-            <h3>{layer.name}</h3>
-            <p>{layer.body}</p>
-          </div>
-        ))}
-        <button class="button replay" type="button" data-replay>Replay the request</button>
-      </div>
-    </div>
+    <dl class="capabilities">
+      {capabilities.map((c) => (
+        <div>
+          <dt>{c.title}</dt>
+          <dd>{c.body}</dd>
+        </div>
+      ))}
+    </dl>
 
-    <div class="delivery">
-      <h3>How a change reaches production</h3>
-      <ol>
-        {deliveryPath.map((s) => (
-          <li><strong>{s.name}.</strong> {s.body}</li>
-        ))}
-      </ol>
-      <p class="muted">
-        Nothing reaches the cluster that has not passed CI, and every step above is itself code in a repository.
-        Want the numbers? The <a href={person.showcase}>live dashboard</a> shows the cluster right now.
-      </p>
-    </div>
+    <h3 class="pipeline-title">How a change reaches production</h3>
+    <ol class="pipeline">
+      {deliveryPath.map((s, i) => (
+        <li>
+          <span class="led" aria-hidden="true"></span>
+          <span class="step">{s.name}</span>
+          {i === 0 && <span class="commit" data-commit>{build.commit}</span>}
+          <span class="body">{s.body}</span>
+        </li>
+      ))}
+    </ol>
   </div>
 </section>
 
 <style>
-  .explorer { display: grid; gap: var(--space-l); align-items: center; }
-  @media (min-width: 52rem) { .explorer { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } }
-
-  /* Mobile first: a plain vertical list of layers. Wider screens tilt it into an isometric stack. */
-  .stack { position: relative; display: grid; gap: 0.6rem; perspective: 1400px; }
-  .layer {
-    position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
-    width: 100%; text-align: left; cursor: pointer;
-    padding: 1.05rem 1.2rem; border-radius: var(--radius);
-    border: 1px solid var(--line); background: var(--surface); color: var(--text);
-    font: inherit;
-    transition: transform 420ms cubic-bezier(0.2, 0.7, 0.1, 1), border-color 200ms ease, background-color 200ms ease;
+  .live { margin-bottom: calc(var(--space-l) * 1.75); }
+  .stats {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-l) var(--space-m); margin: 0;
   }
-  .layer-name { font: 600 var(--step-0) / 1.2 var(--font-display); }
-  .layer-live { color: var(--muted); font-size: var(--step--1); }
-  .layer[aria-selected="true"] { border-color: var(--accent); background: var(--surface-2); }
-  .layer.lit { border-color: var(--accent); }
+  @media (min-width: 48rem) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .stats :global(div) { display: flex; flex-direction: column-reverse; gap: 0.3rem; animation: arrive 500ms var(--ease-out) both; animation-delay: calc(var(--i) * 70ms); }
+  .stats :global(dd) { margin: 0; font-size: var(--step-3); font-weight: 600; letter-spacing: -0.035em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stats :global(dt) { color: var(--muted); font-size: var(--step--1); }
+  .source { display: flex; align-items: center; gap: 0.6rem; margin-top: var(--space-l); color: var(--muted); font-size: var(--step--1); }
+  @keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
 
-  /* Wider screens tilt the list into a stack of plates: each layer sits in front of the one below it, so the request
-     visibly travels down through the stack. The text stays horizontal enough to read. */
-  @media (min-width: 52rem) and (prefers-reduced-motion: no-preference) {
-    .stack { gap: 0.9rem; transform-style: preserve-3d; transform: rotateX(22deg) rotateY(-16deg); padding-block: 1rem; }
-    .layer {
-      min-height: 4.75rem;
-      transform: translateZ(calc((3 - var(--i)) * 28px));
-      box-shadow: 0 22px 32px -22px rgb(0 0 0 / 0.75);
-    }
-    .layer:hover, .layer[aria-selected="true"] { transform: translateZ(calc((3 - var(--i)) * 28px + 12px)); }
+  .capabilities { display: grid; gap: var(--space-l) var(--space-l); margin: 0; }
+  @media (min-width: 40rem) { .capabilities { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 62rem) { .capabilities { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .capabilities dt { font-weight: 600; font-size: var(--step-0); margin-bottom: 0.35em; }
+  .capabilities dd { margin: 0; color: var(--muted); max-width: 42ch; }
+
+  /* The same line grammar as the route in the hero, without the live lights: a fixed sequence of steps. */
+  .pipeline-title { margin: var(--space-xl) 0 var(--space-l); }
+  .pipeline { --led: 0.625rem; position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-m); }
+  .pipeline::before { content: ""; position: absolute; left: calc(var(--led) / 2 - 1px); top: 0.5lh; bottom: 0.5lh; width: 2px; background: var(--line); }
+  .pipeline li { position: relative; display: grid; grid-template-columns: var(--led) 1fr; column-gap: 0.9rem; align-content: start; }
+  .pipeline .led { margin-top: calc((1lh - var(--led)) / 2); background: var(--bg); box-shadow: inset 0 0 0 2px var(--ink); }
+  .step, .commit, .body { grid-column: 2; }
+  .step { font-weight: 600; }
+  .commit { color: var(--muted); font-size: var(--step--1); font-variant-numeric: tabular-nums slashed-zero; }
+  .body { color: var(--muted); font-size: var(--step--1); margin-top: 0.2em; max-width: 34ch; }
+  @media (min-width: 56rem) {
+    .pipeline { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; }
+    .pipeline::before { left: 0; right: 0; top: calc(var(--led) / 2 - 1px); bottom: auto; height: 2px; width: auto; }
+    .pipeline li { grid-template-columns: 1fr; row-gap: 0.6rem; padding-right: var(--space-m); }
+    .pipeline .led { margin-top: 0; }
+    .step, .commit, .body { grid-column: 1; }
+    .body { margin-top: 0; }
   }
-
-  .packet {
-    position: absolute; left: 0; top: 0; width: 0.7rem; height: 0.7rem; border-radius: 50%;
-    background: var(--accent); box-shadow: 0 0 1rem var(--accent); opacity: 0; pointer-events: none;
-  }
-  .panels { min-height: 12rem; }
-  .panel h3 { margin-bottom: 0.5em; }
-  .panel p { color: var(--muted); max-width: 46ch; }
-  .replay { margin-top: var(--space-m); }
-
-  .delivery { margin-top: var(--space-xl); max-width: var(--measure); }
-  .delivery h3 { margin-bottom: var(--space-s); }
-  .delivery ol { padding-left: 1.3em; margin: 0 0 var(--space-m); display: grid; gap: 0.6em; }
-  .delivery li::marker { color: var(--accent); font-family: var(--font-display); font-weight: 600; }
 </style>
 
 <script>
-  import { initExplorer } from "../scripts/explorer";
-  const root = document.querySelector<HTMLElement>("[data-explorer]");
-  if (root) initExplorer(root);
+  import { fetchLive, stats } from "../scripts/live";
+
+  const root = document.querySelector<HTMLElement>("[data-stats]");
+  const list = root?.querySelector<HTMLElement>("[data-stats-list]");
+  if (root && list) {
+    void fetchLive().then((figures) => {
+      const shown = figures ? stats(figures) : [];
+      if (!shown.length) return;
+      list.replaceChildren(
+        ...shown.map((s, i) => {
+          const item = document.createElement("div");
+          item.style.setProperty("--i", String(i));
+          item.dataset.stat = s.id;
+          const dt = document.createElement("dt");
+          dt.textContent = s.label;
+          const dd = document.createElement("dd");
+          dd.textContent = s.value;
+          item.append(dt, dd);
+          return item;
+        }),
+      );
+      root.hidden = false;
+    });
+  }
 </script>

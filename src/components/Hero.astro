@@ -1,77 +1,124 @@
 ---
-import { person } from "../data/site";
+import { person, requestPath } from "../data/site";
 ---
 <section class="hero" id="top" aria-labelledby="hero-title">
-  <div class="wrap">
-    <p class="kicker">{person.name}, {person.role.charAt(0).toLowerCase() + person.role.slice(1)}</p>
-    <h1 id="hero-title" class="headline">I run a Kubernetes platform at home the way a team runs production.</h1>
-    <div class="lede prose">
-      <p>
-        GitOps, self-hosted CI, monitoring that only pages me when it matters, and nodes that recover on their own.
-        I taught myself every piece of it because I love this work, and I learn new technology fast.
-        I'm looking for a DevOps, SRE or platform engineering role.
-      </p>
-    </div>
-    <div class="actions">
-      <a class="button primary" href="#contact">Get in touch</a>
-      <a class="button" href="#homelab">See how it works</a>
+  <div class="wrap layout">
+    <div class="pitch">
+      <h1 id="hero-title">I run Kubernetes at home the way a team runs production.</h1>
+      <p class="lede">I'm a self-taught platform engineer, looking for a DevOps, SRE or platform role.</p>
+      <div class="actions">
+        <a class="button primary" href="#contact">Get in touch</a>
+        <a class="button" href={person.github}>GitHub</a>
+      </div>
     </div>
 
-    <p class="trace" data-trace aria-live="polite">
-      <span class="dot" aria-hidden="true"></span>
-      <span data-trace-text>This page came from a pod in my cluster.</span>
-    </p>
+    <div class="trace" data-trace>
+      <div class="route">
+        <div class="origin" aria-hidden="true">
+          <span class="led" data-up></span>
+          <span class="hop-name">You</span>
+        </div>
+        <div class="hops" role="tablist" aria-label="The path your request took, from your browser to this page">
+          {requestPath.map((hop, i) => (
+            <button
+              class="hop"
+              role="tab"
+              id={`hop-${hop.id}`}
+              aria-controls={`hop-panel-${hop.id}`}
+              aria-selected={i === 0 ? "true" : "false"}
+              tabindex={i === 0 ? 0 : -1}
+              style={`--i: ${i}`}
+            >
+              <span class="led"></span>
+              <span class="hop-name">{hop.name}</span>
+              <span class="hop-value" data-value={hop.id}></span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div class="panels">
+        {requestPath.map((hop, i) => (
+          <p class="panel" role="tabpanel" id={`hop-panel-${hop.id}`} aria-labelledby={`hop-${hop.id}`} tabindex="0" hidden={i !== 0}>
+            {hop.body}
+          </p>
+        ))}
+        <p class="timing" data-trace-text aria-live="polite"></p>
+      </div>
+    </div>
   </div>
 </section>
 
 <style>
-  .hero { padding-block: clamp(3.5rem, 10vw, 8rem) 0; }
-  .kicker { color: var(--muted); font-size: var(--step--1); margin-bottom: var(--space-m); }
-  .headline {
-    font-size: var(--step-4);
-    font-weight: 700;
-    line-height: 1.02;
-    letter-spacing: -0.03em;
-    max-width: 17ch;
-    font-variation-settings: "wdth" 82;
+  .hero { padding-block: clamp(3.5rem, 9vw, 7rem) 0; }
+  /* Wide screens put the live route beside the pitch, so the first view holds both. */
+  @media (min-width: 62rem) {
+    .layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: var(--space-l); align-items: center; }
+    .layout .trace { margin-top: 0; }
   }
-  /* The page's one entrance: the headline rises into place. Opacity and transform only, so it never moves the
-     layout (animating the font's width would re-wrap the lines and shift everything below). */
-  @media (prefers-reduced-motion: no-preference) {
-    .headline { animation: settle 900ms cubic-bezier(0.2, 0.7, 0.1, 1) both; }
-    @keyframes settle {
-      from { opacity: 0; transform: translateY(0.18em); }
-      to { opacity: 1; transform: none; }
-    }
-  }
-  .lede { margin-top: var(--space-m); font-size: var(--step-1); line-height: 1.5; color: color-mix(in oklab, var(--text) 88%, var(--muted)); }
-  .actions { display: flex; flex-wrap: wrap; gap: var(--space-s); margin-top: var(--space-l); }
+  h1 { font-size: var(--step-4); font-weight: 650; line-height: 1.02; letter-spacing: -0.04em; max-width: 15ch; }
+  .lede { margin-top: var(--space-m); font-size: var(--step-1); line-height: 1.45; color: var(--muted); max-width: 40ch; }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-l); }
 
+  /* The route: a line from you to the pod, one LED per hop. When the trace arrives (data-state="live") the line fills
+     hop by hop, each LED blinks amber as the request passes and settles green, and the server's figures appear. */
   .trace {
-    display: flex; align-items: baseline; gap: 0.6em;
-    margin-top: var(--space-l); padding-top: var(--space-m);
-    border-top: 1px solid var(--line);
-    color: var(--muted); font-size: var(--step--1); max-width: var(--measure);
-    /* Room for the live sentence, which replaces the placeholder after load, so nothing below it moves. */
-    min-height: calc(var(--space-m) + 4 * 1.6em);
+    --led: 0.625rem;
+    --step: 260ms;
+    --row: 3.5rem;
+    margin-top: var(--space-l);
+    padding: var(--space-m);
+    border: 1px solid var(--line);
+    border-radius: 18px;
   }
-  @media (min-width: 40rem) { .trace { min-height: calc(var(--space-m) + 3 * 1.6em); } }
-  .trace strong { color: var(--text); font-weight: 600; }
-  .dot { flex: none; width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--line); transform: translateY(-0.05em); }
-  .trace[data-state="live"] .dot { background: var(--accent); box-shadow: 0 0 0 0.25em color-mix(in oklab, var(--accent) 25%, transparent); }
+  .route { display: grid; }
+  .hops { display: grid; }
+  .origin, .hop {
+    position: relative;
+    display: grid; grid-template-columns: var(--led) 1fr; grid-template-rows: auto auto; column-gap: 0.9rem; align-content: start;
+    height: var(--row); min-width: 0;
+    font: inherit; color: inherit; text-align: left; background: none; border: 0; padding: 0;
+  }
+  .hop { cursor: pointer; }
+  .led { grid-row: 1; margin-top: calc((1lh - var(--led)) / 2); position: relative; z-index: 1; }
+  .hop-name { grid-column: 2; font-weight: 600; white-space: nowrap; }
+  .hop-value {
+    grid-column: 2; min-height: 1lh; color: var(--muted); font-size: var(--step--1);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0;
+  }
+  .hop[aria-selected="true"] .hop-name { text-decoration: underline 2px; text-underline-offset: 0.35em; }
+  .hop:hover .hop-name { text-decoration: underline 2px var(--faint); text-underline-offset: 0.35em; }
+  .hop:focus-visible { outline-offset: 4px; }
+
+  /* Each hop draws the stretch of line that leads into it, from the LED before it. */
+  .hop::before {
+    content: ""; position: absolute;
+    left: calc(var(--led) / 2 - 1px); width: 2px;
+    top: calc(0.5lh - var(--row)); height: var(--row);
+    background: linear-gradient(var(--up), var(--up)) no-repeat top / 100% 0%, var(--line);
+  }
+
+  .trace[data-state="live"] .hop::before {
+    background-size: 100% 100%;
+    transition: background-size var(--step) linear calc(var(--i) * var(--step));
+  }
+  .trace[data-state="live"] .hop .led { animation: link 420ms var(--ease-out) calc((var(--i) + 1) * var(--step)) both; }
+  .trace[data-state="live"] .hop-value { opacity: 1; transition: opacity 300ms calc((var(--i) + 1) * var(--step)); }
+  @keyframes link {
+    0% { background: var(--faint); }
+    35% { background: var(--activity); box-shadow: 0 0 0 0.375rem color-mix(in oklab, var(--activity) 25%, transparent); }
+    100% { background: var(--up); box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--up) 18%, transparent); }
+  }
+
+  .panels { display: grid; gap: var(--space-s); margin-top: var(--space-s); padding-top: var(--space-m); border-top: 1px solid var(--line); }
+  .panel { min-height: 3lh; color: var(--muted); animation: arrive 200ms var(--ease-out); }
+  .panel:focus-visible { outline-offset: 6px; }
+  .timing { min-height: 1lh; color: var(--muted); font-size: var(--step--1); font-variant-numeric: tabular-nums; opacity: 0; }
+  .trace[data-state="live"] .timing { opacity: 1; transition: opacity 400ms calc(5 * var(--step)); }
+  @keyframes arrive { from { opacity: 0; } }
 </style>
 
 <script>
-  import { traceSentence, fetchTrace } from "../scripts/trace";
-
+  import { initTrace } from "../scripts/trace";
   const root = document.querySelector<HTMLElement>("[data-trace]");
-  const text = root?.querySelector<HTMLElement>("[data-trace-text]");
-  if (root && text) {
-    fetchTrace().then((t) => {
-      if (!t) return;
-      text.innerHTML = traceSentence(t);
-      root.dataset.state = "live";
-      document.dispatchEvent(new CustomEvent("trace", { detail: t }));
-    });
-  }
+  if (root) initTrace(root);
 </script>

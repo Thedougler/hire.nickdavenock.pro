@@ -17,7 +17,8 @@ module.exports = {
         "largest-contentful-paint": ["error", { maxNumericValue: 2000, aggregationMethod: "median-run" }],
         "cumulative-layout-shift": ["error", { maxNumericValue: 0.02 }],
         "total-blocking-time": ["error", { maxNumericValue: 150, aggregationMethod: "median-run" }],
-        // The first view must stay small: the AI model and its runtime load only when a visitor asks for them.
+        // The first view must stay small: the embedding model loads only near the Ask section, the language model only
+        // when the visitor asks for it.
         "total-byte-weight": ["error", { maxNumericValue: 350000 }],
       },
     },

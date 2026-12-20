@@ -1,57 +1,45 @@
-// Runs the embedding model off the main thread. WebGPU when the browser has it (with 16-bit float support for the
-// smaller model file), otherwise WebAssembly on the CPU. The model comes from the Hugging Face Hub and is cached by
-// the browser after the first visit; the runtime's own files come from this site.
-import { env, pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
-// The runtime files, emitted by the build with content hashes so they cache forever.
-import ortWasm from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
-import ortMjs from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
+// Runs the embedding model off the main thread: WebGPU when the browser has 16-bit shader support (for the smaller
+// model file), otherwise WebAssembly on the CPU. It turns passages and questions into vectors for semantic search.
+import { pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
+import { gpuSupport, reportProgress } from "./runtime";
 
 const MODEL = "Xenova/bge-small-en-v1.5";
 
 type Request = { type: "load" } | { type: "embed"; id: number; texts: string[] };
 
-env.allowLocalModels = false;
-const onnx = env.backends.onnx as { wasm?: { wasmPaths?: unknown } };
-if (onnx.wasm) {
-  onnx.wasm.wasmPaths = {
-    mjs: new URL(ortMjs, self.location.origin).href,
-    wasm: new URL(ortWasm, self.location.origin).href,
-  };
-}
-
 let extractor: Promise<FeatureExtractionPipeline> | null = null;
 let backend: "webgpu" | "wasm" = "wasm";
 
-async function pickDevice(): Promise<{ device: "webgpu" | "wasm"; dtype: "q4f16" | "q8" }> {
-  const gpu = (self.navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ features: Set<string> } | null> } }).gpu;
-  if (gpu) {
-    try {
-      const adapter = await gpu.requestAdapter();
-      if (adapter?.features.has("shader-f16")) return { device: "webgpu", dtype: "q4f16" };
-    } catch {
-      /* fall through to WebAssembly */
-    }
-  }
-  return { device: "wasm", dtype: "q8" };
-}
-
 function load(): Promise<FeatureExtractionPipeline> {
   extractor ??= (async () => {
-    const { device, dtype } = await pickDevice();
-    const progress = (p: { status: string; loaded?: number; total?: number; file?: string }) => {
-      if (p.status === "progress" && p.total) self.postMessage({ type: "progress", loaded: p.loaded ?? 0, total: p.total, file: p.file });
-    };
-    try {
-      const pipe = await pipeline("feature-extraction", MODEL, { device, dtype, progress_callback: progress });
-      backend = device;
-      return pipe;
-    } catch (err) {
-      if (device === "wasm") throw err;
-      backend = "wasm";
-      return pipeline("feature-extraction", MODEL, { device: "wasm", dtype: "q8", progress_callback: progress });
+    const gpu = await gpuSupport();
+    if (gpu === "f16") {
+      try {
+        const pipe = await pipeline("feature-extraction", MODEL, { device: "webgpu", dtype: "q4f16", progress_callback: reportProgress });
+        backend = "webgpu";
+        return pipe;
+      } catch {
+        /* fall through to WebAssembly */
+      }
     }
+    backend = "wasm";
+    return pipeline("feature-extraction", MODEL, { device: "wasm", dtype: "q8", progress_callback: reportProgress });
   })();
   return extractor;
+}
+
+// A batch is padded to its longest text, so similar lengths are embedded together in small batches. On the CPU this
+// reads the whole corpus about 30% faster than one big batch.
+const BATCH = 8;
+async function embedAll(pipe: FeatureExtractionPipeline, texts: string[]): Promise<number[][]> {
+  const order = texts.map((_, i) => i).sort((a, b) => texts[a].length - texts[b].length);
+  const vectors: number[][] = new Array(texts.length);
+  for (let start = 0; start < order.length; start += BATCH) {
+    const chunk = order.slice(start, start + BATCH);
+    const output = await pipe(chunk.map((i) => texts[i]), { pooling: "cls", normalize: true });
+    (output.tolist() as number[][]).forEach((v, j) => (vectors[chunk[j]] = v));
+  }
+  return vectors;
 }
 
 self.addEventListener("message", async (event: MessageEvent<Request>) => {
@@ -60,12 +48,9 @@ self.addEventListener("message", async (event: MessageEvent<Request>) => {
     if (msg.type === "load") {
       await load();
       self.postMessage({ type: "ready", backend });
-    } else if (msg.type === "embed") {
-      const pipe = await load();
-      const started = performance.now();
-      const output = await pipe(msg.texts, { pooling: "cls", normalize: true });
-      const vectors = output.tolist() as number[][];
-      self.postMessage({ type: "vectors", id: msg.id, vectors, ms: performance.now() - started, backend });
+    } else {
+      const vectors = await embedAll(await load(), msg.texts);
+      self.postMessage({ type: "vectors", id: msg.id, vectors });
     }
   } catch (err) {
     self.postMessage({ type: "error", message: err instanceof Error ? err.message : String(err) });

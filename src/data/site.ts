@@ -1,20 +1,17 @@
-// Facts the page states. Each one is checked against Nick's repositories (Thedougler/homelab-ops and the projects it
-// deploys); keep it that way: no employer, date or figure goes here unless a source shows it.
+// Facts the page states. Each one is checked against Nick's repositories (Thedougler/homelab-ops at origin/main, and
+// the projects it deploys); keep it that way: no employer, date or figure goes here unless a source shows it.
 export const person = {
   name: "Nick Davenock",
   role: "Platform and SRE engineer",
   github: "https://github.com/Thedougler",
-  githubHandle: "Thedougler",
   showcase: "https://mylab.nickdavenock.pro/",
 };
 
 export type Project = {
   id: string;
   title: string;
-  kind: string;
   summary: string;
   detail: string[];
-  stack: string[];
   link?: { href: string; label: string };
   // Hidden projects are kept here, ready, but not shown until their facts are confirmed.
   hidden?: boolean;
@@ -23,59 +20,49 @@ export type Project = {
 export const projects: Project[] = [
   {
     id: "snr",
-    title: "A fix for Kubernetes node self-healing",
-    kind: "Upstream contribution, in review",
+    title: "Fixing a double reboot in Kubernetes self-healing",
     summary:
-      "My cluster rebooted a node a second time right after it had recovered. I traced why through the operator's source and proposed the fix upstream.",
+      "My cluster rebooted a node a second time, right after it had recovered. I traced the cause through the operator's source and took a fix upstream; the maintainer confirmed the bug.",
     detail: [
-      "Medik8s Self Node Remediation resets a frozen node so its pods and volumes move elsewhere. In v5.8.0 a recovered control-plane node could be reset again, because its peers still saw a remediation that was only waiting to be cleaned up.",
-      "I matched the cluster's logs to the exact lines in the operator, the Linux watchdog driver and the reboot path, wrote it up, and opened medik8s/self-node-remediation#408. My cluster runs the patched build while the maintainers review it.",
+      "In Self Node Remediation v5.8.0, a control-plane node that had just come back could be fenced again: its peers still saw the old remediation and kept answering that it was unhealthy.",
+      "I proposed a fix in pull request #408. The maintainer confirmed the bug and suggested comparing boot IDs instead, so I'm reworking it across three medik8s repositories. Until it ships, my cluster runs v5.8.0 with the fix, built by its own pipeline.",
     ],
-    stack: ["Go", "Kubernetes operators", "Linux watchdogs", "Root-cause analysis"],
     link: { href: "https://github.com/medik8s/self-node-remediation/pull/408", label: "Pull request #408" },
   },
   {
-    id: "avtt",
-    title: "avtt, a virtual tabletop that agents can drive",
-    kind: "Open-source project",
+    id: "hob",
+    title: "hob, a virtual tabletop your AI agent can drive",
     summary:
-      "A self-hostable virtual tabletop for tabletop role-playing games, built so the game master's own AI agent can set up the world from a conversation.",
+      "A self-hosted virtual tabletop and campaign manager. Campaigns are plain Markdown in git, and every action is a typed command that the app, your scripts and your own AI agent share.",
     detail: [
-      "Campaign content lives as plain Markdown files, and agents work through a command-line interface with a small, extensible core. The player view is meant to run smoothly on a low-power mini PC driving two 4K screens.",
-      "Its server runs on my cluster from the image its own pipeline builds, with a GPU time slice for headless rendering.",
+      "Each action is an avtt command with JSON output, a dry run and undo, the same from the app and the command line. hob ships no agent and calls no model: bring Claude Code, Codex or your own.",
+      "It is in early development, with 3,700 commits so far: a React Three Fiber client, game systems as TypeScript extensions, and a preview on my cluster sharing a time-sliced GPU, built on my own runners.",
     ],
-    stack: ["TypeScript", "WebGL", "CLI design", "Self-hosting"],
   },
   {
     id: "showcase",
     title: "A public window into the homelab",
-    kind: "Live dashboard",
-    summary:
-      "A read-only Grafana dashboard that shows the cluster's health to anyone, without exposing anything else.",
+    summary: "A live Grafana dashboard of the whole lab's capacity, health, security and speed, open to anyone without exposing anything else.",
     detail: [
-      "It reaches the internet through a Cloudflare Tunnel, so no port is open at home. Two separate path allowlists, one at Cloudflare's edge and one in the cluster, keep the rest of Grafana private, and a policy check limits the dashboard to an approved set of metrics.",
+      "It reaches the internet through a Cloudflare Tunnel, so no port is open at home. The same path allowlist is enforced twice, at Cloudflare's edge and in the cluster, so one mistake can't open Grafana, and a policy check limits it to approved aggregate figures.",
     ],
-    stack: ["Grafana", "Prometheus", "Cloudflare Tunnel", "OpenTofu", "Rego policy"],
     link: { href: "https://mylab.nickdavenock.pro/", label: "Open the live dashboard" },
   },
   {
     id: "catpcha",
     title: "CATPCHA, a honeypot for AI agents",
-    kind: "Security experiment",
-    summary:
-      "A cat-ranking puzzle guarding an encrypted note, built to measure how much effort an automated client spends trying to get in.",
+    summary: "A cat-ranking puzzle guarding an encrypted note, built to measure how hard an automated client will try to get in.",
     detail: [
-      "It is a small Go service with no state and no outbound network access, which sleeps until someone visits and wakes on demand.",
+      "One Go binary with HTMX, the note sealed with AES-256-GCM, and Prometheus counters for every session and answer. In the cluster it holds no secrets, has no outbound network at all, and scales to zero until someone visits.",
     ],
-    stack: ["Go", "KEDA scale-to-zero", "Network policy"],
   },
   {
     id: "luci-theme-forma",
-    title: "luci-theme-forma",
-    kind: "Open-source project, just started",
-    summary: "A fast, minimal, beautiful theme for LuCI, the web interface of OpenWrt routers and devices.",
-    detail: ["It is at the very start: the repository is public and the work is under way."],
-    stack: ["OpenWrt", "LuCI"],
+    title: "Forma, a modern theme for OpenWrt",
+    summary: "A new theme for LuCI, the web interface of OpenWrt routers. The package and its tests came first; the design system is next.",
+    detail: [
+      "CI builds it with the OpenWrt SDK and tests it on four disposable routers, one a twin of my own, screenshotting every page at three sizes in light and dark.",
+    ],
     link: { href: "https://github.com/Thedougler/luci-theme-forma", label: "Repository on GitHub" },
   },
 ];
@@ -83,58 +70,59 @@ export const projects: Project[] = [
 export const capabilities = [
   {
     title: "Kubernetes and GitOps",
-    body: "A four-node K3s cluster where Git is the only way in: Flux applies a deploy branch that moves forward only after CI passes.",
+    body: "Four bare-metal nodes on K3s, and Git is the only way in. A merge gate lands each pull request once its checks pass, and Flux applies a deploy branch that only moves after CI is green.",
   },
   {
-    title: "Infrastructure as code",
-    body: "Cloudflare, GitHub settings, the tailnet and ZFS storage are managed with OpenTofu and gated by Rego policy before any apply.",
+    title: "Safe rollouts",
+    body: "Flagger runs each eligible app's update as a canary on live traffic and rolls it back on its own if it fails. A failed deploy reverts the dependency updates behind it.",
   },
   {
-    title: "Observability and alerting",
-    body: "Prometheus, Loki, Tempo and Grafana, with alert routing tuned so my phone only buzzes for what needs me.",
+    title: "Infrastructure and policy as code",
+    body: "Cloudflare, GitHub, the tailnet and ZFS are OpenTofu. Rego and Kyverno policies block unsafe changes, and an end-to-end suite proves them on a throwaway cluster.",
   },
   {
-    title: "CI/CD on my own hardware",
-    body: "Self-hosted runners for Linux, Windows and macOS, a shared rootless BuildKit, and image automation that ships only tested builds.",
+    title: "Observability",
+    body: "Prometheus, Loki, Tempo and Grafana. Critical alerts reach my phone at once; warnings wait for one digest, so every buzz needs me.",
   },
   {
-    title: "Reliability",
-    body: "Hardware watchdogs and remediation operators that recover frozen nodes on their own, backups sent off-site, and recovery runbooks.",
+    title: "CI on my own hardware",
+    body: "One GitHub App hands every queued job to a fresh runner: a one-job pod for Linux, a Windows VM that boots on demand, or my MacBook. Each runner is used once.",
   },
   {
-    title: "Learning fast",
-    body: "I taught myself all of this, reading source code when the docs ran out. Hand me a stack I have not used and I will be productive in it quickly.",
+    title: "Self-healing",
+    body: "A hardware watchdog resets a frozen node, and a node that stays down for three minutes is fenced while its workloads move. I took a fix for one of its bugs upstream.",
   },
 ];
 
-// Delivery and request path of this very page, shown in the architecture explorer.
+// The path this page's request took, drawn live in the hero.
 export const requestPath = [
   {
     id: "edge",
     name: "Cloudflare edge",
-    body: "Your browser connects to the Cloudflare data centre nearest you. The home network's address is never published.",
+    body: "Your browser reached the Cloudflare data centre nearest you. My home network's address is never published, and no port is open at home.",
   },
   {
     id: "tunnel",
     name: "Cloudflare Tunnel",
-    body: "Two cloudflared pods inside the cluster hold an outbound connection open, so no port is forwarded at home. Their only allowed destination is the cluster's gateway.",
+    body: "Two cloudflared pods in the cluster dial out to Cloudflare and hold the connection open. Inside the cluster, the only place they can reach is the gateway.",
   },
   {
     id: "gateway",
     name: "Traefik gateway",
-    body: "A Kubernetes Gateway API route for this hostname, with a per-visitor rate limit on the contact form, sends the request to the site's pods.",
+    body: "A Gateway API route sends the request to this site, with a per-visitor rate limit in front of the contact form.",
   },
   {
     id: "pod",
     name: "This site's pod",
-    body: "A small Go server holding this page in memory, compressed ahead of time. It runs as a non-root user on a read-only filesystem, with network access only where it needs it.",
+    body: "A Go binary holding the whole site in memory, precompressed. Two replicas on different machines, non-root, read-only, and with no route to the internet.",
   },
 ];
 
+// The path every change to this site takes to production.
 export const deliveryPath = [
-  { id: "push", name: "git push", body: "A change lands on the main branch of this site's repository." },
-  { id: "runner", name: "Self-hosted runner", body: "A one-job runner pod starts on the cluster for the build, then disappears." },
-  { id: "buildkit", name: "BuildKit", body: "The shared rootless BuildKit builds the image and runs its smoke test. A failing test stops the run before anything is published." },
-  { id: "registry", name: "Registry", body: "The tested image is pushed with an immutable release tag." },
-  { id: "flux", name: "Flux", body: "Image automation notices the new tag and opens a pull request that pins its digest. CI checks it, and once it merges Flux rolls it out." },
+  { id: "push", name: "git push", body: "A change lands on main, and every open pull request gets its own preview." },
+  { id: "runner", name: "Self-hosted runner", body: "A one-job runner pod starts on the cluster, runs the tests, and is thrown away." },
+  { id: "buildkit", name: "BuildKit", body: "The cluster's shared BuildKit builds the image, smoke test first. If it fails, nothing ships." },
+  { id: "registry", name: "Registry", body: "The image is pushed with an immutable tag, its SBOM and its build provenance." },
+  { id: "flux", name: "Flux", body: "Flux opens a pull request pinning the new digest, then rolls it out with no pod unavailable." },
 ];

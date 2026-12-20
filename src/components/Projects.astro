@@ -4,50 +4,56 @@ const projects = all.filter((p) => !p.hidden);
 ---
 <section id="work" aria-labelledby="work-title">
   <div class="wrap">
-    <div class="section-head">
-      <h2 id="work-title">Projects</h2>
-      <p>Things I built because I wanted them to exist, and fixed because they broke.</p>
-    </div>
+    <h2 id="work-title">Projects</h2>
     <div class="list">
       {projects.map((p) => (
-        <article class="project" id={`project-${p.id}`} aria-labelledby={`project-${p.id}-title`}>
-          <header>
-            <p class="kind">{p.kind}</p>
-            <h3 id={`project-${p.id}-title`}>{p.title}</h3>
-          </header>
-          <div class="body">
+        <details class="project" id={`project-${p.id}`}>
+          <summary>
+            <h3>{p.title}</h3>
             <p class="summary">{p.summary}</p>
-            <details>
-              <summary>How it works</summary>
-              {p.detail.map((d) => <p>{d}</p>)}
-            </details>
-            <ul class="stack" aria-label="Built with">
-              {p.stack.map((s) => <li>{s}</li>)}
-            </ul>
+            <span class="toggle" aria-hidden="true"></span>
+          </summary>
+          <div class="detail">
+            {p.detail.map((d) => <p>{d}</p>)}
             {p.link && <p class="link"><a href={p.link.href}>{p.link.label}</a></p>}
           </div>
-        </article>
+        </details>
       ))}
     </div>
   </div>
 </section>
 
 <style>
-  .list { display: grid; }
-  .project {
-    display: grid; gap: var(--space-s) var(--space-l);
-    padding-block: var(--space-l); border-top: 1px solid var(--line);
+  .list { border-top: 1px solid var(--line); }
+  .project { border-bottom: 1px solid var(--line); }
+  summary {
+    display: grid; grid-template-columns: 1fr auto; gap: 0.4rem var(--space-m); align-items: start;
+    padding-block: var(--space-m); cursor: pointer; list-style: none;
   }
-  .project:last-child { border-bottom: 1px solid var(--line); }
-  @media (min-width: 52rem) { .project { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr); } }
-  .kind { color: var(--accent); font-size: var(--step--1); margin-bottom: 0.4em; }
-  h3 { font-size: var(--step-2); font-weight: 650; font-variation-settings: "wdth" 88; }
-  .summary { font-size: var(--step-1); line-height: 1.45; max-width: 52ch; }
-  details { margin-top: var(--space-s); max-width: var(--measure); color: var(--muted); }
-  summary { cursor: pointer; color: var(--text); font-weight: 600; width: fit-content; }
-  summary::marker { color: var(--accent); }
-  details[open] summary { margin-bottom: 0.6em; }
-  .stack { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; padding: 0; margin: var(--space-s) 0 0; }
-  .stack li { font-size: var(--step--1); padding: 0.2em 0.7em; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
-  .link { margin-top: var(--space-s); }
+  summary::-webkit-details-marker { display: none; }
+  summary:focus-visible { outline-offset: 4px; }
+  @media (min-width: 52rem) { summary { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) 1rem; } }
+  h3 { font-size: var(--step-1); }
+  .summary { color: var(--muted); max-width: 56ch; grid-row: 2; }
+  @media (min-width: 52rem) { .summary { grid-row: auto; } }
+  .toggle { grid-row: 1; grid-column: -2; position: relative; width: 1rem; height: 1rem; margin-top: 0.3em; }
+  .toggle::before, .toggle::after { content: ""; position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; border-radius: 1px; background: var(--muted); transition: transform 200ms var(--ease-out); }
+  .toggle::after { transform: rotate(90deg); }
+  .project[open] .toggle::after { transform: rotate(0deg); }
+  summary:hover .toggle::before, summary:hover .toggle::after { background: var(--ink); }
+
+  .detail { display: grid; gap: 0.8em var(--space-m); padding-bottom: var(--space-m); }
+  .detail p { max-width: 62ch; }
+  @media (min-width: 52rem) {
+    .detail { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) 1rem; }
+    .detail p { grid-column: 2; }
+  }
+  .detail p + p { margin-top: 0; }
+
+  /* Opening a project unfolds its detail where the browser can animate to an auto height. */
+  @supports (interpolate-size: allow-keywords) {
+    .project { interpolate-size: allow-keywords; }
+    .project::details-content { height: 0; overflow: clip; transition: height 260ms var(--ease-out), content-visibility 260ms allow-discrete; }
+    .project[open]::details-content { height: auto; }
+  }
 </style>

@@ -1,8 +1,10 @@
 // Retrieval for "Ask about my homelab". Two rankers over the same passages:
 // - keyword: BM25 over words and the passage's keywords, available instantly and everywhere;
 // - semantic: cosine similarity between embeddings from the in-browser model, when it is loaded.
-// Answers are always passages that were written and checked, never generated text, so the search cannot make up a fact.
+// Search only ever returns passages that were written and checked. When the visitor turns on the language model, it
+// rewrites the passages search found (prompt.ts); a question without a matching passage never reaches it.
 import type { Passage } from "../../data/knowledge";
+import { has as present, percent, type LiveFigures } from "../live";
 
 export type Hit = { passage: Passage; score: number };
 export type Answer = { best: Hit | null; related: Hit[]; mode: "keyword" | "semantic" };
@@ -95,18 +97,11 @@ export function answerFrom(hits: Hit[], mode: Answer["mode"]): Answer {
 }
 
 // Live figures from the public showcase metrics, turned into passages the search can return.
-export type LiveFigures = Partial<Record<
-  | "machines_online" | "machines_expected" | "pods_running" | "containers_running" | "workloads"
-  | "cpu_used_ratio" | "memory_used_ratio" | "uptime_ratio" | "deploys_day" | "ci_jobs_day" | "backups_day"
-  | "power_watts" | "service_checks_passing_ratio" | "requests_blocked_1h" | "attacks_1h",
-  number
->> & { at?: string };
-
-const pct = (r: number) => `${Math.round(r * 1000) / 10}%`;
+const pct = (r: number) => percent(r, 1);
 
 export function livePassages(f: LiveFigures): Passage[] {
   const out: Passage[] = [];
-  const has = (k: keyof LiveFigures) => typeof f[k] === "number" && Number.isFinite(f[k] as number);
+  const has = (k: Parameters<typeof present>[1]) => present(f, k);
   if (has("machines_online") && has("machines_expected"))
     out.push({ id: "live-machines", topic: "Right now", text: `Right now ${f.machines_online} of ${f.machines_expected} machines are online.`, keywords: ["live", "now", "machines", "nodes", "online", "up"] });
   if (has("pods_running") || has("workloads")) {
@@ -115,10 +110,16 @@ export function livePassages(f: LiveFigures): Passage[] {
   }
   if (has("cpu_used_ratio") || has("memory_used_ratio"))
     out.push({ id: "live-usage", topic: "Right now", text: `Right now the cluster is using ${[has("cpu_used_ratio") ? `${pct(f.cpu_used_ratio!)} of its CPU` : "", has("memory_used_ratio") ? `${pct(f.memory_used_ratio!)} of its memory` : ""].filter(Boolean).join(" and ")}.`, keywords: ["live", "now", "cpu", "memory", "ram", "load", "usage", "busy"] });
-  if (has("uptime_ratio") || has("service_checks_passing_ratio"))
-    out.push({ id: "live-health", topic: "Right now", text: `${[has("service_checks_passing_ratio") ? `${pct(f.service_checks_passing_ratio!)} of service checks are passing right now` : "", has("uptime_ratio") ? `measured uptime is ${pct(f.uptime_ratio!)}` : ""].filter(Boolean).join(", and ")}.`.replace(/^./, (c) => c.toUpperCase()), keywords: ["live", "uptime", "availability", "health", "reliability", "sla", "checks"] });
+  if (has("checks_passing_ratio") || has("uptime_7d_ratio") || has("check_response_seconds"))
+    out.push({ id: "live-health", topic: "Right now", text: [
+      has("uptime_7d_ratio") ? `Over the last 7 days, ${percent(f.uptime_7d_ratio!)} of service checks passed.` : "",
+      has("checks_passing_ratio") ? `Right now ${pct(f.checks_passing_ratio!)} are passing.` : "",
+      has("check_response_seconds") ? `Services answer the checks in ${Math.round(f.check_response_seconds! * 1000)} ms on average.` : "",
+    ].filter(Boolean).join(" "), keywords: ["live", "uptime", "availability", "health", "reliability", "sla", "checks", "latency", "response", "performance"] });
   if (has("deploys_day") || has("ci_jobs_day") || has("backups_day"))
     out.push({ id: "live-automation", topic: "Today", text: `In the last day the automation ran ${[has("deploys_day") ? `${f.deploys_day} deploys` : "", has("ci_jobs_day") ? `${f.ci_jobs_day} CI jobs` : "", has("backups_day") ? `${f.backups_day} backups` : ""].filter(Boolean).join(", ")}.`, keywords: ["live", "today", "deploys", "deployments", "ci", "jobs", "backups", "automation"] });
+  if (has("pull_requests_merged"))
+    out.push({ id: "live-prs", topic: "Delivery", text: `The homelab's repository has merged ${f.pull_requests_merged} pull requests since it began, each through CI and the merge gate.`, keywords: ["live", "pull requests", "prs", "merged", "changes", "delivery", "velocity"] });
   if (has("power_watts"))
     out.push({ id: "live-power", topic: "Right now", text: `Right now the homelab draws about ${Math.round(f.power_watts!)} watts.`, keywords: ["live", "power", "watts", "energy", "electricity"] });
   if (has("requests_blocked_1h") || has("attacks_1h"))
