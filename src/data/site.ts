@@ -2,7 +2,7 @@
 // the projects it deploys); keep it that way: no employer, date or figure goes here unless a source shows it.
 export const person = {
   name: "Nick Davenock",
-  role: "Platform and SRE engineer",
+  role: "Platform, SRE and software engineer",
   github: "https://github.com/Thedougler",
   showcase: "https://mylab.nickdavenock.pro/",
 };

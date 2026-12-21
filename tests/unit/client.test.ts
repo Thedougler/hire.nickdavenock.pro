@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { hopValues, timing, fetchTrace } from "../../src/scripts/trace";
+import { hopValues, timing, fetchTrace, initServed, initRoute, type Trace } from "../../src/scripts/trace";
 import { stats } from "../../src/scripts/live";
 import { flagOn } from "../../src/scripts/flags";
 import { validate } from "../../src/scripts/contact";
@@ -20,6 +20,56 @@ describe("trace", () => {
   it("returns null when the API fails", async () => {
     expect(await fetchTrace((async () => new Response("", { status: 500 })) as typeof fetch)).toBeNull();
     expect(await fetchTrace((async () => { throw new Error("offline"); }) as typeof fetch)).toBeNull();
+  });
+});
+
+describe("the hero's trace sentence", () => {
+  // The same slots as Hero.astro.
+  const served = () => {
+    document.body.innerHTML = `<p data-trace><span data-waiting>Stand-in.</span><span data-arrived hidden>Reached pod <strong data-value="pod"></strong> in my cluster<span data-via>, through Cloudflare in <strong data-value="edge"></strong>,</span> in <strong data-value="rtt"></strong>.</span></p>`;
+    return document.querySelector<HTMLElement>("[data-trace]")!;
+  };
+  const shown = (root: HTMLElement) =>
+    Array.from(root.querySelectorAll<HTMLElement>("[data-arrived] > *, [data-arrived] [data-via] > *"))
+      .filter((el) => !el.closest("[hidden]"))
+      .map((el) => el.textContent)
+      .join("|");
+  const trace = (over: Partial<Trace>): Trace => ({ pod: "portfolio-7d9f", edge: "YVR", nodes: 4, serverMicros: 42, roundTripMs: 83.6, ...over });
+
+  it("names the pod, the edge and the round trip, as text", async () => {
+    const root = served();
+    await initServed(root, async () => trace({ pod: "<img src=x>" }));
+    expect(root.dataset.state).toBe("live");
+    expect(root.querySelector("[data-waiting]")!.hasAttribute("hidden")).toBe(true);
+    expect(root.querySelector("[data-arrived]")!.textContent).toBe("Reached pod <img src=x> in my cluster, through Cloudflare in YVR, in 84 ms.");
+    expect(root.querySelector("img")).toBeNull();
+  });
+  it("leaves Cloudflare out of a LAN visit", async () => {
+    const root = served();
+    await initServed(root, async () => trace({ edge: null }));
+    expect(shown(root)).toBe("portfolio-7d9f|84 ms");
+  });
+  it("keeps the stand-in when the trace can't be fetched", async () => {
+    const root = served();
+    await initServed(root, async () => null);
+    expect(root.dataset.state).toBeUndefined();
+    expect(root.querySelector("[data-arrived]")!.hasAttribute("hidden")).toBe(true);
+  });
+});
+
+describe("the request route", () => {
+  it("lights up only once it is on screen", async () => {
+    document.body.innerHTML = `<div data-route><button role="tab"></button><p role="tabpanel"></p><span data-value="pod"></span><p data-timing></p></div>`;
+    const root = document.querySelector<HTMLElement>("[data-route]")!;
+    let show!: () => void;
+    const arrived = Promise.resolve({ pod: "portfolio-7d9f", edge: "YVR", nodes: 4, serverMicros: 42, roundTripMs: 9 });
+    const lit = initRoute(root, () => arrived, new Promise((r) => (show = r)));
+    await arrived;
+    expect(root.dataset.state, "the trace is in, but the route is off screen").toBeUndefined();
+    show();
+    await lit;
+    expect(root.dataset.state).toBe("live");
+    expect(root.querySelector("[data-value='pod']")!.textContent).toBe("portfolio-7d9f");
   });
 });
 

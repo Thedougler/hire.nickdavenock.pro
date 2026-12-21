@@ -29,8 +29,14 @@ import { person } from "../data/site";
   }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); min-height: 3.25rem; }
   .wordmark { font-weight: 650; letter-spacing: -0.02em; text-decoration: none; white-space: nowrap; }
+  /* At the top the hero's name is the headline, so the bar's copy appears only as that scrolls away. */
+  @supports (animation-timeline: scroll()) {
+    .wordmark { animation: name linear both; animation-timeline: scroll(); animation-range: 5rem 9rem; }
+    @keyframes name { from { opacity: 0; visibility: hidden; } }
+  }
   ul { display: flex; gap: clamp(0.85rem, 3vw, 1.75rem); list-style: none; margin: 0; padding: 0; }
   nav a { text-decoration: none; color: var(--muted); font-size: var(--step--1); transition: color 150ms; }
   nav a:hover { color: var(--ink); }
   @media (max-width: 26rem) { nav li:nth-child(2) { display: none; } }
+  @media (max-width: 22.5rem) { nav li:first-child { display: none; } }
 </style>

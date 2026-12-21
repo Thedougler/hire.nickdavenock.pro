@@ -107,6 +107,15 @@ section > .wrap > h2 { margin-bottom: var(--space-l); }
 .led[data-up] { background: var(--up); box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--up) 18%, transparent); }
 .led[data-busy] { background: var(--activity); box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--activity) 22%, transparent); animation: blink 900ms steps(2, jump-none) infinite; }
 @keyframes blink { 50% { opacity: 0.35; } }
+/* Shared motion. Keyframe names are global even inside a component's scoped <style>, so they are defined once here. */
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(5px); } }
+/* An LED as a request passes it: amber for a moment, then settled green. */
+@keyframes link {
+  0% { background: var(--faint); }
+  35% { background: var(--activity); box-shadow: 0 0 0 0.375rem color-mix(in oklab, var(--activity) 25%, transparent); }
+  100% { background: var(--up); box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--up) 18%, transparent); }
+}
 
 /* Short pages (404, sent): one sentence and the way back. */
 .notice { padding-block: 22vh; display: grid; gap: var(--space-m); justify-items: start; }

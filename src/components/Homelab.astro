@@ -1,6 +1,6 @@
 ---
 import { build } from "../data/build";
-import { capabilities, deliveryPath, person } from "../data/site";
+import { capabilities, deliveryPath, person, requestPath } from "../data/site";
 ---
 <section id="homelab" aria-labelledby="homelab-title">
   <div class="wrap">
@@ -21,7 +21,42 @@ import { capabilities, deliveryPath, person } from "../data/site";
       ))}
     </dl>
 
-    <h3 class="pipeline-title">How a change reaches production</h3>
+    <h3 class="path-title">How your request got here</h3>
+    <div class="route" data-route>
+      <div class="track">
+        <div class="origin" aria-hidden="true">
+          <span class="led" data-up></span>
+          <span class="hop-name">You</span>
+        </div>
+        <div class="hops" role="tablist" aria-label="The path your request took, from your browser to this page">
+          {requestPath.map((hop, i) => (
+            <button
+              class="hop"
+              role="tab"
+              id={`hop-${hop.id}`}
+              aria-controls={`hop-panel-${hop.id}`}
+              aria-selected={i === 0 ? "true" : "false"}
+              tabindex={i === 0 ? 0 : -1}
+              style={`--i: ${i}`}
+            >
+              <span class="led"></span>
+              <span class="hop-name">{hop.name}</span>
+              <span class="hop-value" data-value={hop.id}></span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div class="panels">
+        {requestPath.map((hop, i) => (
+          <p class="panel" role="tabpanel" id={`hop-panel-${hop.id}`} aria-labelledby={`hop-${hop.id}`} tabindex="0" hidden={i !== 0}>
+            {hop.body}
+          </p>
+        ))}
+        <p class="timing" data-timing></p>
+      </div>
+    </div>
+
+    <h3 class="path-title">How a change gets here</h3>
     <ol class="pipeline">
       {deliveryPath.map((s, i) => (
         <li>
@@ -41,11 +76,10 @@ import { capabilities, deliveryPath, person } from "../data/site";
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-l) var(--space-m); margin: 0;
   }
   @media (min-width: 48rem) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  .stats :global(div) { display: flex; flex-direction: column-reverse; gap: 0.3rem; animation: arrive 500ms var(--ease-out) both; animation-delay: calc(var(--i) * 70ms); }
+  .stats :global(div) { display: flex; flex-direction: column-reverse; gap: 0.3rem; animation: rise 500ms var(--ease-out) both; animation-delay: calc(var(--i) * 70ms); }
   .stats :global(dd) { margin: 0; font-size: var(--step-3); font-weight: 600; letter-spacing: -0.035em; line-height: 1; font-variant-numeric: tabular-nums; }
   .stats :global(dt) { color: var(--muted); font-size: var(--step--1); }
   .source { display: flex; align-items: center; gap: 0.6rem; margin-top: var(--space-l); color: var(--muted); font-size: var(--step--1); }
-  @keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
 
   .capabilities { display: grid; gap: var(--space-l) var(--space-l); margin: 0; }
   @media (min-width: 40rem) { .capabilities { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -53,8 +87,68 @@ import { capabilities, deliveryPath, person } from "../data/site";
   .capabilities dt { font-weight: 600; font-size: var(--step-0); margin-bottom: 0.35em; }
   .capabilities dd { margin: 0; color: var(--muted); max-width: 42ch; }
 
-  /* The same line grammar as the route in the hero, without the live lights: a fixed sequence of steps. */
-  .pipeline-title { margin: var(--space-xl) 0 var(--space-l); }
+  .path-title { margin: var(--space-xl) 0 var(--space-l); }
+
+  /* The route: a line from you to the pod, one LED per hop. When the trace has arrived and the route is on screen
+     (data-state="live"), the line fills hop by hop, each LED blinks amber as the request passes and settles green, and
+     the server's figures appear. Phones run it down the page; wide screens run it across, like the pipeline below. */
+  .route { --led: 0.625rem; --step: 260ms; --row: 3.5rem; }
+  .track, .hops { display: grid; }
+  .origin, .hop {
+    position: relative;
+    display: grid; grid-template-columns: var(--led) 1fr; grid-template-rows: auto auto; column-gap: 0.9rem; align-content: start;
+    height: var(--row); min-width: 0;
+    font: inherit; color: inherit; text-align: left; background: none; border: 0; padding: 0;
+  }
+  .hop { cursor: pointer; }
+  .route .led { grid-row: 1; margin-top: calc((1lh - var(--led)) / 2); position: relative; z-index: 1; }
+  .hop-name { grid-column: 2; font-weight: 600; white-space: nowrap; }
+  .hop-value {
+    grid-column: 2; min-height: 1lh; color: var(--muted); font-size: var(--step--1);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0;
+  }
+  .hop[aria-selected="true"] .hop-name { text-decoration: underline 2px; text-underline-offset: 0.35em; }
+  .hop:hover .hop-name { text-decoration: underline 2px var(--faint); text-underline-offset: 0.35em; }
+  .hop:focus-visible { outline-offset: 4px; }
+
+  /* Each hop draws the stretch of line that leads into it, from the LED before it. */
+  .hop::before {
+    content: ""; position: absolute;
+    left: calc(var(--led) / 2 - 1px); width: 2px;
+    top: calc(0.5lh - var(--row)); height: var(--row);
+    background: linear-gradient(var(--up), var(--up)) no-repeat top / 100% 0%, var(--line);
+  }
+  .route[data-state="live"] .hop::before {
+    background-size: 100% 100%;
+    transition: background-size var(--step) linear calc(var(--i) * var(--step));
+  }
+  .route[data-state="live"] .hop .led { animation: link 420ms var(--ease-out) calc((var(--i) + 1) * var(--step)) both; }
+  .route[data-state="live"] .hop-value { opacity: 1; transition: opacity 300ms calc((var(--i) + 1) * var(--step)); }
+
+  .panels { display: grid; gap: var(--space-s); margin-top: var(--space-s); }
+  .panel { min-height: 3lh; max-width: 60ch; color: var(--muted); animation: fade 200ms var(--ease-out); }
+  .panel:focus-visible { outline-offset: 6px; }
+  .timing { min-height: 1lh; color: var(--muted); font-size: var(--step--1); font-variant-numeric: tabular-nums; opacity: 0; }
+  .route[data-state="live"] .timing { opacity: 1; transition: opacity 400ms calc(5 * var(--step)); }
+
+  @media (min-width: 56rem) {
+    /* Six equal columns, You and five hops, so each stretch of line is exactly one column wide. */
+    .track { grid-template-columns: minmax(0, 1fr) minmax(0, 5fr); }
+    .hops { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .origin, .hop { height: auto; grid-template-columns: minmax(0, 1fr); row-gap: 0.6rem; padding-right: var(--space-m); }
+    .route .led { margin-top: 0; }
+    .hop-name, .hop-value { grid-column: 1; }
+    /* Nothing stands to the right of the last hop, so the pod's name may run past its column instead of being cut. */
+    .hop:last-child .hop-value { overflow: visible; }
+    .hop::before {
+      left: calc(var(--led) / 2 - 100%); width: 100%;
+      top: calc(var(--led) / 2 - 1px); height: 2px;
+      background: linear-gradient(var(--up), var(--up)) no-repeat left / 0% 100%, var(--line);
+    }
+    .panels { margin-top: var(--space-m); }
+  }
+
+  /* The same line grammar as the route, without the live lights: a fixed sequence of steps. */
   .pipeline { --led: 0.625rem; position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-m); }
   .pipeline::before { content: ""; position: absolute; left: calc(var(--led) / 2 - 1px); top: 0.5lh; bottom: 0.5lh; width: 2px; background: var(--line); }
   .pipeline li { position: relative; display: grid; grid-template-columns: var(--led) 1fr; column-gap: 0.9rem; align-content: start; }
@@ -75,6 +169,10 @@ import { capabilities, deliveryPath, person } from "../data/site";
 
 <script>
   import { fetchLive, stats } from "../scripts/live";
+  import { initRoute } from "../scripts/trace";
+
+  const route = document.querySelector<HTMLElement>("[data-route]");
+  if (route) void initRoute(route);
 
   const root = document.querySelector<HTMLElement>("[data-stats]");
   const list = root?.querySelector<HTMLElement>("[data-stats-list]");

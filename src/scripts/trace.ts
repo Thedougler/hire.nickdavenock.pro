@@ -1,6 +1,6 @@
-// The live request trace in the hero: the path this visit's request took, as /api/trace reports it. The hops are an
-// accessible tab list (arrow keys move between them; each tab shows what that layer does). When the trace arrives,
-// each hop is labelled with what the server saw, and CSS lights the path hop by hop (Hero.astro).
+// The live request trace: what the server saw of this visit, as /api/trace reports it. Fetched once per page and
+// shown twice: the hero says it in one sentence (initServed), and the homelab's route shows it hop by hop as an
+// accessible tab list (initRoute; arrow keys move between hops), lighting up once the route scrolls into view.
 export type Trace = {
   pod: string;
   edge: string | null; // Cloudflare data-centre code from the CF-Ray header, null off Cloudflare
@@ -23,6 +23,13 @@ export async function fetchTrace(fetchImpl: typeof fetch = fetch): Promise<Trace
   }
 }
 
+let shared: Promise<Trace | null> | null = null;
+
+export function sharedTrace(): Promise<Trace | null> {
+  shared ??= fetchTrace();
+  return shared;
+}
+
 // What each hop shows once the trace arrives. A visit from the LAN skips Cloudflare entirely.
 export function hopValues(t: Trace): Record<"edge" | "tunnel" | "pod", string> {
   return { edge: t.edge ?? "Not used", tunnel: t.edge ? "" : "Not used", pod: t.pod };
@@ -33,7 +40,42 @@ export function timing(t: Trace): string {
   return `The server answered in ${server}; the round trip took ${Math.round(t.roundTripMs)} ms.`;
 }
 
-export function initTrace(root: HTMLElement, load: () => Promise<Trace | null> = fetchTrace): void {
+function fill(root: HTMLElement, values: Record<string, string>): void {
+  for (const [id, value] of Object.entries(values)) {
+    const el = root.querySelector<HTMLElement>(`[data-value="${id}"]`);
+    if (el) el.textContent = value;
+  }
+}
+
+// The hero's sentence: swaps the stand-in text for what the server saw. The Cloudflare clause drops out for a LAN visit.
+export function initServed(root: HTMLElement, load: () => Promise<Trace | null> = sharedTrace): Promise<void> {
+  return load().then((t) => {
+    if (!t) return;
+    fill(root, { pod: t.pod, edge: t.edge ?? "", rtt: `${Math.round(t.roundTripMs)} ms` });
+    root.querySelector<HTMLElement>("[data-via]")!.hidden = !t.edge;
+    root.querySelector<HTMLElement>("[data-waiting]")!.hidden = true;
+    root.querySelector<HTMLElement>("[data-arrived]")!.hidden = false;
+    root.dataset.state = "live";
+  });
+}
+
+// Resolves once half of the element is on screen, so the route lights up where the visitor can see it.
+function onScreen(el: Element): Promise<void> {
+  return new Promise((resolve) => {
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      resolve();
+    }, { threshold: 0.5 });
+    io.observe(el);
+  });
+}
+
+export function initRoute(
+  root: HTMLElement,
+  load: () => Promise<Trace | null> = sharedTrace,
+  seen: Promise<void> = onScreen(root),
+): Promise<void> {
   const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
   const panels = Array.from(root.querySelectorAll<HTMLElement>('[role="tabpanel"]'));
 
@@ -57,14 +99,10 @@ export function initTrace(root: HTMLElement, load: () => Promise<Trace | null> =
     });
   });
 
-  void load().then((t) => {
+  return Promise.all([load(), seen]).then(([t]) => {
     if (!t) return;
-    for (const [id, value] of Object.entries(hopValues(t))) {
-      const el = root.querySelector<HTMLElement>(`[data-value="${id}"]`);
-      if (el) el.textContent = value;
-    }
-    const text = root.querySelector<HTMLElement>("[data-trace-text]");
-    if (text) text.textContent = timing(t);
+    fill(root, hopValues(t));
+    root.querySelector<HTMLElement>("[data-timing]")!.textContent = timing(t);
     root.dataset.state = "live";
   });
 }

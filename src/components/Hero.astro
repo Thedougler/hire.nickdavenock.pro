@@ -1,124 +1,63 @@
 ---
-import { person, requestPath } from "../data/site";
+import { person } from "../data/site";
 ---
 <section class="hero" id="top" aria-labelledby="hero-title">
-  <div class="wrap layout">
-    <div class="pitch">
-      <h1 id="hero-title">I run Kubernetes at home the way a team runs production.</h1>
-      <p class="lede">I'm a self-taught platform engineer, looking for a DevOps, SRE or platform role.</p>
-      <div class="actions">
-        <a class="button primary" href="#contact">Get in touch</a>
-        <a class="button" href={person.github}>GitHub</a>
-      </div>
+  <div class="wrap">
+    <h1 id="hero-title">{person.name}</h1>
+    <p class="role">{person.role}</p>
+    <p class="summary">
+      I'm a professional nerd: I get the job done, I like doing it right, and tech genuinely excites me. I taught myself
+      by running a homelab the way a team runs production. Now I'm looking for the team.
+    </p>
+    <div class="actions">
+      <a class="button primary" href="#contact">Get in touch</a>
+      <a class="button" href={person.github}>GitHub</a>
     </div>
 
-    <div class="trace" data-trace>
-      <div class="route">
-        <div class="origin" aria-hidden="true">
-          <span class="led" data-up></span>
-          <span class="hop-name">You</span>
-        </div>
-        <div class="hops" role="tablist" aria-label="The path your request took, from your browser to this page">
-          {requestPath.map((hop, i) => (
-            <button
-              class="hop"
-              role="tab"
-              id={`hop-${hop.id}`}
-              aria-controls={`hop-panel-${hop.id}`}
-              aria-selected={i === 0 ? "true" : "false"}
-              tabindex={i === 0 ? 0 : -1}
-              style={`--i: ${i}`}
-            >
-              <span class="led"></span>
-              <span class="hop-name">{hop.name}</span>
-              <span class="hop-value" data-value={hop.id}></span>
-            </button>
-          ))}
-        </div>
-      </div>
-      <div class="panels">
-        {requestPath.map((hop, i) => (
-          <p class="panel" role="tabpanel" id={`hop-panel-${hop.id}`} aria-labelledby={`hop-${hop.id}`} tabindex="0" hidden={i !== 0}>
-            {hop.body}
-          </p>
-        ))}
-        <p class="timing" data-trace-text aria-live="polite"></p>
-      </div>
-    </div>
+    <!-- The live trace, in one sentence. The static text stands in until it arrives (and without JS); the line keeps
+         its height either way, so filling it never moves the page. -->
+    <p class="served" data-trace>
+      <span class="led" aria-hidden="true"></span>
+      <span data-waiting>This page comes from a Kubernetes cluster in my home.</span>
+      <span data-arrived hidden>
+        Your browser just reached pod <strong data-value="pod"></strong> in my cluster<span data-via>, through
+        Cloudflare in <strong data-value="edge"></strong>,</span> in <strong data-value="rtt"></strong>.
+      </span>
+    </p>
   </div>
 </section>
 
 <style>
-  .hero { padding-block: clamp(3.5rem, 9vw, 7rem) 0; }
-  /* Wide screens put the live route beside the pitch, so the first view holds both. */
-  @media (min-width: 62rem) {
-    .layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: var(--space-l); align-items: center; }
-    .layout .trace { margin-top: 0; }
+  .hero { padding-block: clamp(4rem, 11vw, 8.5rem) clamp(1rem, 3vw, 2.5rem); }
+  /* The name is the headline, as on a résumé: it spans most of a wide screen, and on a phone it stacks with
+     "Davenock" (about 4.6em wide) filling the line without overflowing it. The negative indent optically aligns the
+     N's stem with the text below. */
+  h1 {
+    font-size: clamp(3rem, min(3.1rem + 7.3vw, 21.5vw - 0.6rem), 9.5rem);
+    font-weight: 650;
+    line-height: 0.9;
+    letter-spacing: -0.05em;
+    margin-left: -0.04em;
+    text-wrap: balance;
   }
-  h1 { font-size: var(--step-4); font-weight: 650; line-height: 1.02; letter-spacing: -0.04em; max-width: 15ch; }
-  .lede { margin-top: var(--space-m); font-size: var(--step-1); line-height: 1.45; color: var(--muted); max-width: 40ch; }
+  .role { margin-top: var(--space-m); font-size: var(--step-2); font-weight: 550; letter-spacing: -0.02em; line-height: 1.2; }
+  .summary { margin-top: var(--space-s); font-size: var(--step-1); line-height: 1.5; color: var(--muted); max-width: 44ch; }
   .actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-l); }
 
-  /* The route: a line from you to the pod, one LED per hop. When the trace arrives (data-state="live") the line fills
-     hop by hop, each LED blinks amber as the request passes and settles green, and the server's figures appear. */
-  .trace {
+  .served {
     --led: 0.625rem;
-    --step: 260ms;
-    --row: 3.5rem;
-    margin-top: var(--space-l);
-    padding: var(--space-m);
-    border: 1px solid var(--line);
-    border-radius: 18px;
+    display: grid; grid-template-columns: var(--led) 1fr; column-gap: 0.75rem;
+    min-height: 3lh; max-width: 62ch; margin-top: var(--space-l);
+    color: var(--muted); font-size: var(--step--1); font-variant-numeric: tabular-nums;
   }
-  .route { display: grid; }
-  .hops { display: grid; }
-  .origin, .hop {
-    position: relative;
-    display: grid; grid-template-columns: var(--led) 1fr; grid-template-rows: auto auto; column-gap: 0.9rem; align-content: start;
-    height: var(--row); min-width: 0;
-    font: inherit; color: inherit; text-align: left; background: none; border: 0; padding: 0;
-  }
-  .hop { cursor: pointer; }
-  .led { grid-row: 1; margin-top: calc((1lh - var(--led)) / 2); position: relative; z-index: 1; }
-  .hop-name { grid-column: 2; font-weight: 600; white-space: nowrap; }
-  .hop-value {
-    grid-column: 2; min-height: 1lh; color: var(--muted); font-size: var(--step--1);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0;
-  }
-  .hop[aria-selected="true"] .hop-name { text-decoration: underline 2px; text-underline-offset: 0.35em; }
-  .hop:hover .hop-name { text-decoration: underline 2px var(--faint); text-underline-offset: 0.35em; }
-  .hop:focus-visible { outline-offset: 4px; }
-
-  /* Each hop draws the stretch of line that leads into it, from the LED before it. */
-  .hop::before {
-    content: ""; position: absolute;
-    left: calc(var(--led) / 2 - 1px); width: 2px;
-    top: calc(0.5lh - var(--row)); height: var(--row);
-    background: linear-gradient(var(--up), var(--up)) no-repeat top / 100% 0%, var(--line);
-  }
-
-  .trace[data-state="live"] .hop::before {
-    background-size: 100% 100%;
-    transition: background-size var(--step) linear calc(var(--i) * var(--step));
-  }
-  .trace[data-state="live"] .hop .led { animation: link 420ms var(--ease-out) calc((var(--i) + 1) * var(--step)) both; }
-  .trace[data-state="live"] .hop-value { opacity: 1; transition: opacity 300ms calc((var(--i) + 1) * var(--step)); }
-  @keyframes link {
-    0% { background: var(--faint); }
-    35% { background: var(--activity); box-shadow: 0 0 0 0.375rem color-mix(in oklab, var(--activity) 25%, transparent); }
-    100% { background: var(--up); box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--up) 18%, transparent); }
-  }
-
-  .panels { display: grid; gap: var(--space-s); margin-top: var(--space-s); padding-top: var(--space-m); border-top: 1px solid var(--line); }
-  .panel { min-height: 3lh; color: var(--muted); animation: arrive 200ms var(--ease-out); }
-  .panel:focus-visible { outline-offset: 6px; }
-  .timing { min-height: 1lh; color: var(--muted); font-size: var(--step--1); font-variant-numeric: tabular-nums; opacity: 0; }
-  .trace[data-state="live"] .timing { opacity: 1; transition: opacity 400ms calc(5 * var(--step)); }
-  @keyframes arrive { from { opacity: 0; } }
+  .served .led { margin-top: calc((1lh - var(--led)) / 2); }
+  .served strong { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+  .served[data-state="live"] .led { animation: link 520ms var(--ease-out) 120ms both; }
+  .served[data-state="live"] [data-arrived] { animation: fade 300ms var(--ease-out); }
 </style>
 
 <script>
-  import { initTrace } from "../scripts/trace";
+  import { initServed } from "../scripts/trace";
   const root = document.querySelector<HTMLElement>("[data-trace]");
-  if (root) initTrace(root);
+  if (root) initServed(root);
 </script>

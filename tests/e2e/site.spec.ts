@@ -21,7 +21,7 @@ async function open(page: Page) {
 }
 
 // Waits for the page to come to rest: the trace lit up and every finite, time-driven animation and transition ended.
-// The hops fade in one by one after the trace arrives, and axe reads a half-faded hop as low contrast. The header's
+// The hero's trace sentence fades in after it arrives, and axe reads half-faded text as low contrast. The header's
 // scroll-driven edge never finishes, so only animations on the document's clock count.
 async function settled(page: Page) {
   await expect(page.locator("[data-trace]")).toHaveAttribute("data-state", "live");
@@ -67,11 +67,18 @@ test("nothing overflows sideways", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("the live trace names the pod that answered", async ({ page }) => {
+test("the live trace names the pod that answered, in the hero and along the route", async ({ page }) => {
   await open(page);
-  await expect(page.locator("[data-trace]")).toHaveAttribute("data-state", "live");
-  await expect(page.locator('[data-value="pod"]')).not.toBeEmpty();
-  await expect(page.locator("[data-trace-text]")).toContainText("The server answered in");
+  const hero = page.locator("[data-trace]");
+  await expect(hero).toHaveAttribute("data-state", "live");
+  await expect(hero).toContainText("Your browser just reached pod");
+  await expect(hero.locator('[data-value="pod"]')).not.toBeEmpty();
+  const route = page.locator("[data-route]");
+  await expect(route, "the route waits until it is on screen").not.toHaveAttribute("data-state", "live");
+  await route.scrollIntoViewIfNeeded();
+  await expect(route).toHaveAttribute("data-state", "live");
+  await expect(route.locator('[data-value="pod"]')).not.toBeEmpty();
+  await expect(route.locator("[data-timing]")).toContainText("The server answered in");
 });
 
 test("the homelab shows its live reliability figures", async ({ page }) => {
@@ -201,7 +208,10 @@ test.describe("visual", () => {
     await page.evaluate(() => document.fonts.ready);
     await expect(page).toHaveScreenshot("page.png", {
       fullPage: true,
-      mask: [page.locator("[data-trace]"), page.locator("[data-commit]"), page.locator('[data-model="embed"]')],
+      mask: [
+        page.locator("[data-trace]"), page.locator("[data-route] [data-value]"), page.locator("[data-timing]"),
+        page.locator("[data-commit]"), page.locator('[data-model="embed"]'),
+      ],
     });
   });
 });
