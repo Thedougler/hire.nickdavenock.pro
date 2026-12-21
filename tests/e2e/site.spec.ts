@@ -184,10 +184,19 @@ test("the layout doesn't shift while loading on a slow phone connection", async 
 test.describe("visual", () => {
   test("whole page", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
+    // The font uses font-display: optional, so a busy runner can miss its ~100 ms window and keep the fallback, which
+    // wraps differently (the phone page grows 295 px). The snapshot is of the layout, not the loading policy, so it
+    // asks for the font with `block`, which waits for it.
+    await page.route("/", async (route) => {
+      const res = await route.fetch();
+      const html = await res.text();
+      if (!html.includes("font-display:optional")) throw new Error("the page no longer sets font-display:optional");
+      const headers = { ...res.headers() };
+      delete headers["content-encoding"];
+      delete headers["content-length"];
+      await route.fulfill({ status: res.status(), headers, body: html.replace("font-display:optional", "font-display:block") });
+    });
     await open(page);
-    await page.waitForLoadState("networkidle");
-    // The fonts use font-display: optional, so a first visit may keep the fallback; the second load uses the cache.
-    await page.reload();
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => document.fonts.ready);
     await expect(page).toHaveScreenshot("page.png", {
