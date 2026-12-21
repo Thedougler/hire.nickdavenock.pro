@@ -1,26 +1,91 @@
-# Pinned tools for local work and CI (the self-hosted runners carry mise). Node matches the runner image's own.
+# The project's pinned tools and tasks, for CI (.github/workflows/ci.yml) and for your machine: `mise run ci`.
+# Node matches the runner image's own.
+#
+# Each check is a task named `ci:<name>` that lists every file it reads as `sources`. CI runs a check only when a change
+# touches one of them, or this file. Shared set-up (install, chromium, build) is a plain task the checks name in
+# `depends`: it runs once, and only when a check needs it. `outputs = []` makes a check run every time you call it.
+# The runner has 2 cores, so the heavy checks take turns: Go, then the browser tests, then Lighthouse on its own,
+# because it measures blocking time.
+min_version = "2026.12.14"
+
 [tools]
 node = "24.24.0"
 go = "1.27.5"
+
+[tasks.ci]
+description = "Every check CI runs"
+depends = ["ci:*"]
 
 [tasks.dev]
 description = "Run the site with hot reload"
 run = "npm run dev"
 
+[tasks.install]
+description = "Install the npm packages, unless node_modules is newer than the lockfile"
+run = "[ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --no-audit --no-fund"
+
+[tasks.chromium]
+description = "Install Playwright's Chromium, unless CHROMIUM_PATH names another"
+depends = ["install"]
+run = '[ -n "${CHROMIUM_PATH:-}" ] || npx playwright install chromium'
+
 [tasks.build]
 description = "Build the site and the server binary (the server embeds dist/)"
+depends = ["install"]
 run = ["npm run build", "rm -rf server/dist && cp -r dist server/dist", "cd server && go build -o portfolio ."]
 
 [tasks.test]
 description = "Unit tests: TypeScript and Go"
-run = ["npm test", "cd server && go vet ./... && go test -race ./..."]
+depends = ["ci:unit", "ci:go"]
 
-[tasks.e2e]
-description = "Browser tests against the real server (builds first)"
+[tasks."ci:unit"]
+description = "TypeScript unit tests (Vitest)"
+depends = ["install"]
+sources = ["src/**", "tests/unit/**", "vitest.config.ts", "tsconfig.json", "package.json", "package-lock.json"]
+outputs = []
+run = "npm test"
+
+[tasks."ci:types"]
+description = "Type check (astro check)"
+depends = ["install"]
+# tsconfig.json includes every script in the repository.
+sources = [
+  "src/**", "**/*.ts", "**/*.js", "**/*.mjs", "**/*.cjs", "tsconfig.json", "package.json", "package-lock.json",
+]
+outputs = []
+run = "npx astro check"
+
+[tasks."ci:go"]
+description = "Go vet and unit tests with the race detector"
 depends = ["build"]
+sources = ["server/**"]
+outputs = []
+run = "cd server && go vet ./... && go test -race -count=1 ./..."
+
+[tasks."ci:e2e"]
+alias = "e2e"
+description = "Browser tests against the real server: behaviour, accessibility, visual regression"
+depends = ["build", "chromium"]
+wait_for = ["ci:unit", "ci:types", "ci:go"]
+sources = [
+  "src/**", "public/**", "server/**", "!server/**/*_test.go", "scripts/precompress.mjs", "astro.config.mjs",
+  "tsconfig.json", "package.json", "package-lock.json", "playwright.config.ts", "tests/e2e/**",
+]
+outputs = []
 run = "npx playwright test"
 
-[tasks.lighthouse]
+[tasks."ci:lighthouse"]
+alias = "lighthouse"
 description = "Lighthouse performance, accessibility and SEO budgets against the real server"
-depends = ["build"]
-run = "npx lhci autorun"
+depends = ["build", "chromium"]
+wait_for = ["ci:unit", "ci:types", "ci:go", "ci:e2e"]
+sources = [
+  "src/**", "public/**", "server/**", "!server/**/*_test.go", "scripts/precompress.mjs", "astro.config.mjs",
+  "tsconfig.json", "package.json", "package-lock.json", "lighthouserc.cjs",
+]
+outputs = []
+run = '''
+CHROME_PATH="${CHROMIUM_PATH:-$(node -e 'console.log(require("playwright").chromium.executablePath())')}"
+export CHROME_PATH
+npx lhci autorun
+'''

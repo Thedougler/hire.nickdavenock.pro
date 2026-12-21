@@ -27,7 +27,7 @@ served from his homelab's Kubernetes cluster.
 
 ```sh
 mise install          # node and go, pinned in mise.toml
-npm ci
+mise run install      # the npm packages
 mise run dev          # the site with hot reload (the /api routes need the Go server)
 mise run build        # site + server/portfolio
 ./server/portfolio    # http://localhost:8080
@@ -35,9 +35,11 @@ mise run build        # site + server/portfolio
 
 ## Test
 
-Every pull request runs all of these on the self-hosted runners (`.github/workflows/ci.yml`):
+Each check is a `ci:<name>` task in `mise.toml` that lists the files it reads. CI (`.github/workflows/ci.yml`) runs only
+the checks a change touches:
 
 ```sh
+mise run ci           # every check
 mise run test         # Vitest and go test -race
 mise run e2e          # Playwright at phone and desktop sizes: behaviour, axe accessibility, visual regression
 mise run lighthouse   # Lighthouse CI budgets (lighthouserc.cjs)
