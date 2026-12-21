@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { defineConfig, devices } from "@playwright/test";
 
 // Browser tests run against the real Go server serving the production build (`mise run build` first), never a dev
@@ -5,6 +6,9 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
+  // Playwright's default counts the host's cores, but a CI runner pod gets a CPU quota (3 of 24 cores): 12 browsers
+  // on 3 CPUs made full-page screenshots miss their deadline. availableParallelism() follows the cgroup quota.
+  workers: process.env.CI ? availableParallelism() : undefined,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"], ["html", { open: "never" }]],
