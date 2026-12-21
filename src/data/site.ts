@@ -34,6 +34,10 @@ export const about = {
       body: "I run my agents the way I'd run a team: they work from tickets, tests and policies judge their changes, and I own everything that ships. It's how one person keeps a production-grade platform moving.",
     },
     {
+      title: "Automation is my hobby.",
+      body: "I automate for fun, and I keep it proportional: an automation should cost no more than the risk it removes. Home Assistant runs my house on the same cluster as everything else, and my script will power-cycle a frozen server through its smart plug, but only after proving the machine will boot back up.",
+    },
+    {
       title: "Technology is my calling.",
       body: "I learn fast, adapt easily, and enjoy every new tool that solves an unusual problem. I spend most of every day thinking about how to solve problems with technology, and a particularly interesting one has cost me more than one night's sleep.",
     },
@@ -64,7 +68,7 @@ export const capabilities = [
   },
   {
     title: "AI agents do real work, safely",
-    body: "My agents file tickets, write the changes and open the pull requests. The same checks, policies and merge gate judge their work and mine, and the lab's repository is written so an agent can run it.",
+    body: "My agents file tickets, write the changes and open the pull requests, and I switch them on per repository from a Home Assistant dashboard. The same checks, policies and merge gate judge their work and mine.",
   },
 ];
 

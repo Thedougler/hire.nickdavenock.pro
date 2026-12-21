@@ -13,9 +13,10 @@ import { about } from "../data/site";
 </section>
 
 <style>
-  /* Two columns of short paragraphs on a wide screen, one on a phone; the line stays under 70 characters. */
-  .traits { display: grid; gap: var(--space-m) var(--space-l); max-width: 72rem; }
-  @media (min-width: 52rem) { .traits { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  p { margin: 0; max-width: 62ch; color: var(--muted); }
-  strong { color: var(--ink); font-weight: 600; }
+  /* Short paragraphs flowing down two balanced columns on a wide screen (any count, no ragged rows), one on a phone;
+     the line stays under 70 characters. */
+  .traits { max-width: 72rem; }
+  @media (min-width: 52rem) { .traits { columns: 2; column-gap: var(--space-l); } }
+  .traits p { margin: 0 0 var(--space-m); max-width: 62ch; color: var(--muted); break-inside: avoid; }
+  .traits strong { color: var(--ink); font-weight: 600; }
 </style>
