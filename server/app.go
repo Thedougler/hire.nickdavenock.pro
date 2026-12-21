@@ -24,6 +24,10 @@ type app struct {
 	live    *liveFigures
 	contact *contactRelay
 	rum     *rumCollector
+	flags   *featureFlags
+	llm     *clusterLLM
+	github  *githubCache
+	docs    *docSearch
 }
 
 func newApp(cfg config, site fs.FS, logger *slog.Logger) (*app, error) {
@@ -43,6 +47,10 @@ func newApp(cfg config, site fs.FS, logger *slog.Logger) (*app, error) {
 		live:    newLiveFigures(cfg.prometheusURL, 30*time.Second),
 		contact: newContactRelay(cfg.alertmanagerURL, logger, m),
 		rum:     newRUM(m),
+		flags:   newFeatureFlags(cfg.flagsURL, 15*time.Second),
+		llm:     newClusterLLM(cfg.llmURL, site),
+		github:  newGitHub(cfg.githubToken, time.Hour),
+		docs:    newDocSearch(cfg.context7Key),
 	}, nil
 }
 
@@ -74,6 +82,10 @@ func (a *app) siteHandler() http.Handler {
 	mux.HandleFunc("GET /api/live", a.handleLive)
 	mux.HandleFunc("POST /api/contact", a.handleContact)
 	mux.HandleFunc("POST /api/rum", a.handleRUM)
+	mux.HandleFunc("GET /api/flags", a.handleFlags)
+	mux.HandleFunc("POST /api/chat", a.handleChat)
+	mux.HandleFunc("GET /api/github", a.handleGitHub)
+	mux.HandleFunc("GET /api/docs", a.handleDocs)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"message": "Not found."})
 	})

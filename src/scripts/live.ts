@@ -36,6 +36,6 @@ export function stats(f: LiveFigures): Stat[] {
   if (has(f, "deploys_day")) out.push({ id: "deploys", value: whole.format(f.deploys_day!), label: "deploys in the last day" });
   if (has(f, "ci_jobs_day")) out.push({ id: "ci", value: whole.format(f.ci_jobs_day!), label: "CI jobs in the last day" });
   if (has(f, "pull_requests_merged"))
-    out.push({ id: "prs", value: whole.format(f.pull_requests_merged!), label: "pull requests merged into the homelab" });
+    out.push({ id: "prs", value: whole.format(f.pull_requests_merged!), label: "pull requests merged into my lab" });
   return out;
 }

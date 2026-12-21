@@ -2,9 +2,12 @@
 import { describe, expect, it } from "vitest";
 import { hopValues, timing, fetchTrace, initServed, initRoute, type Trace } from "../../src/scripts/trace";
 import { stats } from "../../src/scripts/live";
-import { flagOn } from "../../src/scripts/flags";
+import { previewOn, fetchFlags } from "../../src/scripts/flags";
+import { parseEvents, askCluster } from "../../src/scripts/ask/cluster";
 import { validate } from "../../src/scripts/contact";
 import { referrerHost } from "../../src/scripts/rum";
+import { githubStats, type GitHubFacts } from "../../src/scripts/github";
+import { projectMeta, renderProjects, upstreamMeta } from "../../src/scripts/projects";
 
 describe("trace", () => {
   it("labels each hop of a Cloudflare request and times it", () => {
@@ -90,19 +93,72 @@ describe("feature flags", () => {
     const m = new Map<string, string>();
     return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
   };
-  it("is off unless asked for, and remembers ?flag=on until ?flag=off", () => {
+  it("makes a preview visitor of ?preview=on until ?preview=off", () => {
     const store = memory();
-    expect(flagOn("llm", "", store)).toBe(false);
-    expect(flagOn("llm", "?llm=on", store)).toBe(true);
-    expect(flagOn("llm", "?q=anything", store)).toBe(true);
-    expect(flagOn("llm", "?llm=off", store)).toBe(false);
-    expect(flagOn("llm", "", store)).toBe(false);
+    expect(previewOn("", store)).toBe(false);
+    expect(previewOn("?preview=on", store)).toBe(true);
+    expect(previewOn("?q=anything", store)).toBe(true);
+    expect(previewOn("?preview=off", store)).toBe(false);
+    expect(previewOn("", store)).toBe(false);
   });
   it("ignores other values and still works for one page when storage is blocked", () => {
-    expect(flagOn("llm", "?llm=yes", memory())).toBe(false);
+    expect(previewOn("?preview=yes", memory())).toBe(false);
     const blocked = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); }, removeItem: () => {} };
-    expect(flagOn("llm", "?llm=on", blocked)).toBe(true);
-    expect(flagOn("llm", "", blocked)).toBe(false);
+    expect(previewOn("?preview=on", blocked)).toBe(true);
+    expect(previewOn("", blocked)).toBe(false);
+  });
+  it("turns everything off when the flags can't be read", async () => {
+    expect(await fetchFlags(false, (async () => { throw new Error("offline"); }) as typeof fetch)).toEqual({ clusterLlm: false });
+  });
+});
+
+describe("the cluster's answer stream", () => {
+  it("keeps a split event until the rest arrives", () => {
+    const first = parseEvents('data: {"t":"Long"}\n\ndata: {"t":"ho');
+    expect(first.events).toEqual([{ text: "Long" }]);
+    const second = parseEvents(first.rest + 'rn"}\n\nevent: done\ndata: {"tokens":2,"ms":900}\n\n');
+    expect(second.events).toEqual([{ text: "horn" }, { done: { tokens: 2, ms: 900 } }]);
+    expect(second.rest).toBe("");
+  });
+  it("streams the text and passes on the server's reason when it can't answer", async () => {
+    const sse = 'data: {"t":"Backups "}\n\ndata: {"t":"go off-site."}\n\nevent: done\ndata: {"tokens":2,"ms":500}\n\n';
+    let text = "";
+    const done = await askCluster("How are backups done?", false, (t) => (text += t), undefined, (async () => new Response(sse)) as typeof fetch);
+    expect(text).toBe("Backups go off-site.");
+    expect(done).toEqual({ tokens: 2, ms: 500 });
+    const busy = (async () => Response.json({ message: "That's a lot of questions at once; try again in a few minutes." }, { status: 429 })) as typeof fetch;
+    await expect(askCluster("Hi", false, () => {}, undefined, busy)).rejects.toThrow("That's a lot of questions");
+  });
+});
+
+describe("GitHub on the page", () => {
+  const facts: GitHubFacts = {
+    at: "2026-12-21T00:00:00Z",
+    contributions: { total: 25088, commits: 17572, pullRequests: 3008, issues: 4448 },
+    repositories: [],
+    pinned: [
+      { owner: "hobvtt", name: "hob", description: "A ridiculously adaptable virtual tabletop.", language: "TypeScript", pushedAt: "2026-12-21T01:00:00Z", private: false, url: "https://github.com/hobvtt/hob", summary: "An infinitely extendable tabletop." },
+      { owner: "Thedougler", name: "secret", description: "Private.", language: "Go", pushedAt: "2026-12-21T01:00:00Z", private: true },
+    ],
+    upstream: [{ repo: "medik8s/self-node-remediation", title: "Don't fence a node twice", url: "https://github.com/medik8s/self-node-remediation/pull/408", state: "MERGED", createdAt: "2026-12-01T00:00:00Z", mergedAt: "2026-12-12T00:00:00Z", stars: 0 }],
+  };
+  it("adds the year's commits and pull requests to the stats strip, and nothing when there are none", () => {
+    expect(githubStats(facts).map((s) => `${s.value} ${s.label}`)).toEqual(["17,572 commits in the last year, with my agents", "3,008 pull requests in the last year"]);
+    expect(githubStats({ ...facts, contributions: { total: 0, commits: 0, pullRequests: 0, issues: 0 } })).toEqual([]);
+  });
+  it("describes a repository and an upstream pull request from their dates", () => {
+    expect(projectMeta({ language: "Go", pushedAt: "2026-12-21T01:00:00Z" })).toBe("Written in Go, last pushed 21 December 2026.");
+    expect(projectMeta({ language: null, pushedAt: "not a date" })).toBe("");
+    expect(upstreamMeta(facts.upstream[0])).toBe("Merged into medik8s/self-node-remediation, on 12 December 2026.");
+  });
+  it("lists pinned public repositories and upstream work, never a private repository", () => {
+    document.body.innerHTML = `<div data-projects hidden></div>`;
+    const list = document.querySelector<HTMLElement>("[data-projects]")!;
+    renderProjects(list, facts.pinned, facts.upstream);
+    expect([...list.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["hob", "medik8s/self-node-remediation"]);
+    expect(list.hidden).toBe(false);
+    renderProjects(list, [facts.pinned[1]], []);
+    expect(list.hidden).toBe(true);
   });
 });
 

@@ -6,11 +6,12 @@ import { person } from "../data/site";
     <h1 id="hero-title">{person.name}</h1>
     <p class="role">{person.role}</p>
     <p class="summary">
-      I'm a professional nerd: I get the job done, I like doing it right, and tech genuinely excites me. I taught myself
-      by running a homelab the way a team runs production. Now I'm looking for the team.
+      I keep systems up, make shipping safe and routine, and learn whatever the job needs next. I taught myself by
+      running my lab the way a team runs production, and AI agents I direct do much of the work inside its guardrails.
+      I'm a professional nerd: I get the job done, I like doing it right, and tech genuinely excites me.
     </p>
     <div class="actions">
-      <a class="button primary" href="#contact">Get in touch</a>
+      <a class="button primary" href="#contact">Tell me about the role</a>
       <a class="button" href={person.github}>GitHub</a>
     </div>
 
@@ -28,19 +29,18 @@ import { person } from "../data/site";
 </section>
 
 <style>
-  .hero { padding-block: clamp(4rem, 11vw, 8.5rem) clamp(1rem, 3vw, 2.5rem); }
-  /* The name is the headline, as on a résumé: it spans most of a wide screen, and on a phone it stacks with
-     "Davenock" (about 4.6em wide) filling the line without overflowing it. The negative indent optically aligns the
-     N's stem with the text below. */
+  .hero { padding-block: clamp(3rem, 8vw, 6rem) clamp(1rem, 3vw, 2rem); }
+  /* The name is the headline, as on a résumé: confident, not shouting. It holds one line from a phone up (it wraps
+     only below about 340 px), and stops at 84 px. The negative indent optically aligns the N's stem with the text. */
   h1 {
-    font-size: clamp(3rem, min(3.1rem + 7.3vw, 21.5vw - 0.6rem), 9.5rem);
+    font-size: clamp(2.75rem, 1.9rem + 3.6vw, 5.25rem);
     font-weight: 650;
-    line-height: 0.9;
-    letter-spacing: -0.05em;
+    line-height: 0.95;
+    letter-spacing: -0.045em;
     margin-left: -0.04em;
     text-wrap: balance;
   }
-  .role { margin-top: var(--space-m); font-size: var(--step-2); font-weight: 550; letter-spacing: -0.02em; line-height: 1.2; }
+  .role { margin-top: var(--space-s); font-size: var(--step-1); font-weight: 550; letter-spacing: -0.015em; line-height: 1.25; }
   .summary { margin-top: var(--space-s); font-size: var(--step-1); line-height: 1.5; color: var(--muted); max-width: 44ch; }
   .actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-l); }
 

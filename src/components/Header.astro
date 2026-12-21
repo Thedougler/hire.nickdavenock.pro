@@ -1,42 +1,54 @@
 ---
 import { person } from "../data/site";
 ---
-<header class="site-header">
+<header class="site-header" data-header>
   <div class="wrap bar">
     <a class="wordmark" href="#top">{person.name}</a>
-    <nav aria-label="Sections">
+    <nav aria-label="Site">
       <ul>
-        <li><a href="#homelab">Homelab</a></li>
-        <li><a href="#ask">Ask</a></li>
+        <li><a href="#homelab">My lab</a></li>
+        <li><a href="#ai">AI</a></li>
         <li><a href="#work">Projects</a></li>
         <li><a href="#contact">Contact</a></li>
+        <li><a href={person.showcase}>Dashboard</a></li>
       </ul>
     </nav>
   </div>
 </header>
 
 <style>
+  /* At the top the hero's name is the headline, so the bar shows its own name and its rule only once that has scrolled
+     under it (data-past, set below): a short fade on its own clock, smooth however the page is scrolled. */
   .site-header {
     position: sticky; top: 0; z-index: 5;
     background: color-mix(in oklab, var(--bg) 80%, transparent);
     backdrop-filter: saturate(1.4) blur(14px);
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid transparent;
+    transition: border-color 250ms var(--ease-out);
   }
-  /* The rule under the bar appears only once the page scrolls under it. */
-  @supports (animation-timeline: scroll()) {
-    .site-header { border-bottom-color: transparent; animation: edge linear both; animation-timeline: scroll(); animation-range: 0 4rem; }
-    @keyframes edge { to { border-bottom-color: var(--line); } }
-  }
+  .site-header[data-past] { border-bottom-color: var(--line); }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); min-height: 3.25rem; }
-  .wordmark { font-weight: 650; letter-spacing: -0.02em; text-decoration: none; white-space: nowrap; }
-  /* At the top the hero's name is the headline, so the bar's copy appears only as that scrolls away. */
-  @supports (animation-timeline: scroll()) {
-    .wordmark { animation: name linear both; animation-timeline: scroll(); animation-range: 5rem 9rem; }
-    @keyframes name { from { opacity: 0; visibility: hidden; } }
+  .wordmark {
+    font-weight: 650; letter-spacing: -0.02em; text-decoration: none; white-space: nowrap;
+    opacity: 0; visibility: hidden; transition: opacity 250ms var(--ease-out), visibility 0s 250ms;
   }
+  .site-header[data-past] .wordmark { opacity: 1; visibility: visible; transition: opacity 250ms var(--ease-out), visibility 0s; }
   ul { display: flex; gap: clamp(0.85rem, 3vw, 1.75rem); list-style: none; margin: 0; padding: 0; }
   nav a { text-decoration: none; color: var(--muted); font-size: var(--step--1); transition: color 150ms; }
   nav a:hover { color: var(--ink); }
-  @media (max-width: 26rem) { nav li:nth-child(2) { display: none; } }
-  @media (max-width: 22.5rem) { nav li:first-child { display: none; } }
+  /* Narrow screens keep the links that matter most, Contact and the live dashboard, dropping the others in turn. */
+  @media (max-width: 30rem) { nav li:nth-child(2) { display: none; } }
+  @media (max-width: 26rem) { nav li:nth-child(3) { display: none; } }
+  @media (max-width: 24rem) { nav li:first-child { display: none; } }
 </style>
+
+<script>
+  // Watches the hero's name (Hero.astro, #hero-title) pass under the bar; the bar is 3.25rem tall.
+  const header = document.querySelector<HTMLElement>("[data-header]");
+  const name = document.getElementById("hero-title");
+  if (header && name) {
+    new IntersectionObserver(([e]) => header.toggleAttribute("data-past", !e.isIntersecting), { rootMargin: "-52px 0px 0px 0px" }).observe(name);
+  } else {
+    header?.setAttribute("data-past", "");
+  }
+</script>

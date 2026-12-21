@@ -60,6 +60,9 @@ type statusRecorder struct {
 
 func (s *statusRecorder) WriteHeader(code int) { s.code = code; s.ResponseWriter.WriteHeader(code) }
 
+// Unwrap lets http.ResponseController reach the real writer, so streamed answers (/api/chat) can flush.
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
 // routeGroup keeps label cardinality fixed: arbitrary paths from scanners collapse into "other".
 func routeGroup(path string) string {
 	switch {
@@ -67,7 +70,8 @@ func routeGroup(path string) string {
 		return "page"
 	case len(path) > 7 && path[:8] == "/_astro/":
 		return "asset"
-	case path == "/api/trace", path == "/api/live", path == "/api/contact", path == "/api/rum":
+	case path == "/api/trace", path == "/api/live", path == "/api/contact", path == "/api/rum", path == "/api/flags",
+		path == "/api/chat", path == "/api/github", path == "/api/docs":
 		return path[5:]
 	default:
 		return "other"

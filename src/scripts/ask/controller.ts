@@ -1,14 +1,21 @@
-// Wires the Ask section, in three tiers that each work without the next:
-// - keyword search answers at once;
-// - the embedding model loads by itself about a screen before the section and then finds answers by meaning;
-// - the language model runs only when the visitor turns it on, then writes each answer from the passages search found,
-//   streaming on their GPU. A question without a matching passage never reaches it. It sits behind the `llm` feature
-//   flag (flags.ts) until it's ready: without the flag its row stays hidden and its worker is never fetched.
-import { passages as written, type Passage } from "../../data/knowledge";
+// Wires the AI section. Every question is matched to a passage first: by keyword, whose curated words are precise for
+// short figure sentences, and, when no keyword matches, by meaning once the embedding model has loaded by itself
+// (about a screen before the section). The radio headings choose what happens next:
+// - lookup ("When not to generate"): objective data only, the live figures and my GitHub account, word for word. A
+//   how or why question has no figure to answer it, and is handed to a language model when one is available;
+// - browser: a language model on the visitor's GPU writes the answer from the passages search found, the page's copy
+//   included. Its heading appears when the browser has a WebGPU adapter; its worker loads when the visitor asks;
+// - cluster: the language model on my cluster (/api/chat). Its heading appears only while the cluster-llm flag is on
+//   and the model is answering (the server checks both).
 import { fetchLive } from "../live";
-import { flagOn } from "../flags";
-import { KeywordIndex, answerFrom, livePassages, semanticRank, type Answer } from "./search";
+import { fetchGitHub } from "../github";
+import { fetchFlags, previewOn } from "../flags";
+import { KeywordIndex, answerFrom, githubPassages, livePassages, pagePassages, semanticRank, type Answer, type Hit, type Passage } from "./search";
 import { GENERATOR } from "./prompt";
+import { askCluster } from "./cluster";
+import { fetchDocs } from "./docs";
+
+type Mode = "lookup" | "browser" | "cluster";
 
 type Progress = { type: "progress"; file?: string; loaded: number; total: number };
 type EmbedMessage =
@@ -41,21 +48,34 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
   return node;
 }
 
-// Supporting passages as run-in notes: the topic in bold, then the text.
+// Supporting passages as run-in notes: the topic in bold, then the text (long documentation cut to a glimpse).
 function notesList(list: Passage[]): HTMLUListElement {
   const ul = el("ul", "notes");
   for (const p of list) {
     const li = el("li", "note");
-    li.append(el("strong", "", `${p.topic}. `), p.text);
+    li.append(el("strong", "", `${p.topic}. `), p.text.length > 320 ? `${p.text.slice(0, 300).trimEnd()}…` : p.text);
     ul.append(li);
   }
   return ul;
 }
 
-export function render(target: HTMLElement, answer: Answer, question: string): void {
+type Next = string | { label: string; run: () => void };
+
+// Shows a looked-up answer. Without one, says so and what to do next: a sentence, or a button that hands the question
+// to a language model when one is available here.
+export function render(target: HTMLElement, answer: Answer, question: string, next: Next = "Try uptime, deploys, pods running, or my GitHub activity."): void {
   target.replaceChildren();
   if (!answer.best) {
-    target.append(el("p", "none", `I don't have a write-up that answers "${question}". Try deploys, monitoring, backups, security or self-healing nodes.`));
+    const none = el("p", "none", `No figure answers "${question}". `);
+    if (typeof next === "string") none.append(next);
+    else {
+      none.append("How and why are questions for a language model. ");
+      const button = el("button", "button", next.label);
+      button.type = "button";
+      button.addEventListener("click", next.run);
+      none.append(button);
+    }
+    target.append(none);
     return;
   }
   const box = el("div", "answer");
@@ -66,17 +86,25 @@ export function render(target: HTMLElement, answer: Answer, question: string): v
 
 type Writing = { box: HTMLElement; text: HTMLElement; meta: HTMLElement };
 
-// An answer the language model is about to write: the text fills in as tokens arrive, and the notes it was given sit
-// underneath, so every sentence can be checked against what I actually wrote.
-function renderWriting(target: HTMLElement, notes: Passage[]): Writing {
+// An answer a language model is about to write: the text fills in as tokens arrive. The browser's model shows the
+// notes it was given underneath, so every sentence can be checked against what I actually wrote.
+function renderWriting(target: HTMLElement, meta: string, notes: Passage[] = []): Writing {
   target.replaceChildren();
   const box = el("div", "answer");
   box.dataset.writing = "";
   const text = el("p", "answer-text");
-  const meta = el("p", "answer-meta", `${GENERATOR.name} is writing this on your GPU from these notes`);
-  box.append(text, meta);
-  target.append(box, notesList(notes));
-  return { box, text, meta };
+  const line = el("p", "answer-meta", meta);
+  box.append(text, line);
+  target.append(box);
+  if (notes.length) target.append(notesList(notes));
+  return { box, text, meta: line };
+}
+
+// The line under a finished answer: which model wrote it, where, and how fast.
+export function writtenBy(model: string, where: string, ms: number, tokens: number): string {
+  const seconds = ms / 1000;
+  const rate = seconds > 0 ? tokens / seconds : 0;
+  return `Written by ${model} ${where} in ${seconds.toFixed(1)} s, ${rate < 10 ? rate.toFixed(1) : Math.round(rate)} tokens a second`;
 }
 
 type Row = { led: HTMLElement; state: HTMLElement; detail: HTMLElement; progress: HTMLProgressElement; start: HTMLButtonElement };
@@ -122,11 +150,21 @@ export function initAsk(root: HTMLElement): void {
   const form = root.querySelector<HTMLFormElement>("[data-ask-form]")!;
   const input = form.querySelector<HTMLInputElement>("input")!;
   const result = root.querySelector<HTMLElement>("[data-ask-result]")!;
+  const modes = root.querySelector<HTMLFieldSetElement>("[data-modes]")!;
   const embedRow = modelRow(root, "embed");
   const generateRow = modelRow(root, "generate");
+  const clusterRow = modelRow(root, "cluster");
+  const preview = previewOn();
+  let clusterModel = "";
+  let clusterCall: AbortController | null = null;
 
-  let corpus: Passage[] = [...written];
+  const mode = (): Mode => (modes.querySelector<HTMLInputElement>("input:checked")?.value as Mode) ?? "lookup";
+
+  // The lookup answers from facts only; the language models may also use the page's copy.
+  let facts: Passage[] = [];
+  let corpus: Passage[] = pagePassages();
   let index = new KeywordIndex(corpus);
+  const isFact = (p: Passage) => facts.includes(p);
   let embedder: Worker | null = null;
   let vectors: Map<string, number[]> | null = null;
   let generator: Worker | null = null;
@@ -136,13 +174,15 @@ export function initAsk(root: HTMLElement): void {
   let writing: (Writing & { id: number; fallback: Answer; question: string }) | null = null;
   const pending = new Map<number, (v: number[][]) => void>();
 
-  void fetchLive().then((figures) => {
-    const live = figures ? livePassages(figures) : [];
-    if (!live.length) return;
-    corpus = [...live, ...written];
+  function addFacts(found: Passage[]) {
+    if (!found.length) return;
+    facts = [...facts, ...found];
+    corpus = [...facts, ...pagePassages()];
     index = new KeywordIndex(corpus);
-    if (vectors) void embedPassages(live);
-  });
+    if (vectors) void embedPassages(found);
+  }
+  void fetchLive().then((figures) => addFacts(figures ? livePassages(figures) : []));
+  void fetchGitHub().then((github) => addFacts(github ? githubPassages(github) : []));
 
   function embed(texts: string[]): Promise<number[][]> {
     const { promise, resolve } = Promise.withResolvers<number[][]>();
@@ -162,18 +202,87 @@ export function initAsk(root: HTMLElement): void {
     const q = question.trim();
     if (!q) return;
     const ticket = ++current;
-    const hits = vectors && embedder ? semanticRank((await embed([q]))[0], vectors, corpus) : index.search(q);
-    if (ticket !== current) return; // a newer question arrived while this one was being embedded
-    const answer = answerFrom(hits, vectors ? "semantic" : "keyword");
-    if (!answer.best || !generatorReady) {
+    clusterCall?.abort();
+    clusterCall = null;
+    const how = mode();
+    const eligible = (hits: Hit[]) => (how === "lookup" ? hits.filter((h) => isFact(h.passage)) : hits);
+    let answer = answerFrom(eligible(index.search(q)), "keyword");
+    if (!answer.best && vectors && embedder) {
+      const semantic = semanticRank((await embed([q]))[0], vectors, corpus);
+      if (ticket !== current) return; // a newer question arrived while this one was being embedded
+      answer = answerFrom(eligible(semantic), "semantic");
+    }
+    if (how === "lookup") {
       writing = null;
-      render(result, answer, q);
+      render(result, answer, q, handOff(q));
       return;
     }
-    const notes = [answer.best, ...answer.related].map((h) => h.passage);
-    writing = { id: ticket, fallback: answer, question: q, ...renderWriting(result, notes) };
-    generator!.postMessage({ type: "generate", id: ticket, question: q, notes: notes.map(({ topic, text }) => ({ topic, text })) });
+    if (how === "browser") {
+      if (!generatorReady) {
+        writing = null;
+        render(result, answer, q, "Run the model above and it will answer this.");
+        return;
+      }
+      // The passages search found, plus current documentation for the technology asked about.
+      const found = answer.best ? [answer.best, ...answer.related].map((h) => h.passage) : [];
+      const docs = await fetchDocs(q);
+      if (ticket !== current) return;
+      const notes = docs ? [...found, { id: "docs", topic: "Documentation from Context7", text: docs }] : found;
+      if (!notes.length) {
+        writing = null;
+        render(result, answer, q, "Nothing I can find covers that, so the model won't guess.");
+        return;
+      }
+      writing = { id: ticket, fallback: answer, question: q, ...renderWriting(result, `${GENERATOR.name} is writing this on your GPU from these notes`, notes) };
+      generator!.postMessage({ type: "generate", id: ticket, question: q, notes: notes.map(({ topic, text }) => ({ topic, text })) });
+      return;
+    }
+    // The cluster's model gets its own context on the server: the page's copy, my repositories, the live figures and
+    // Context7's documentation.
+    writing = null;
+    const call = new AbortController();
+    clusterCall = call;
+    const out = renderWriting(result, `${clusterModel} is writing this on my cluster`);
+    show(clusterRow, "busy", "Writing…");
+    try {
+      const done = await askCluster(q, preview, (t) => (out.text.textContent += t), call.signal);
+      if (ticket !== current) return;
+      delete out.box.dataset.writing;
+      out.text.textContent = out.text.textContent?.trim() ?? "";
+      out.meta.textContent = done ? writtenBy(clusterModel, "on my cluster", done.ms, done.tokens) : `Written by ${clusterModel} on my cluster`;
+      show(clusterRow, "up", "Running on my cluster.");
+    } catch (e) {
+      if (ticket !== current) return;
+      render(result, answer, q);
+      show(clusterRow, "idle", (e as Error).message);
+    }
   }
+
+  function choose(how: Mode) {
+    const radio = modes.querySelector<HTMLInputElement>(`input[value="${how}"]`)!;
+    radio.checked = true;
+    radio.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  // The first available language model, offered when a lookup finds no figure; none while no model heading is shown.
+  function handOff(q: string): { label: string; run: () => void } | undefined {
+    const available = (["browser", "cluster"] as const).find((m) => !root.querySelector<HTMLElement>(`[data-mode="${m}"]`)!.hidden);
+    if (!available) return undefined;
+    return {
+      label: available === "browser" ? "Ask the model in your browser" : "Ask the model on my cluster",
+      run: () => {
+        input.value = q;
+        choose(available);
+      },
+    };
+  }
+
+  // Switching heading answers the same question again, the new way.
+  modes.addEventListener("change", () => {
+    const how = mode();
+    root.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== how));
+    if (input.value.trim() && result.childElementCount) void ask(input.value);
+  });
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -234,9 +343,7 @@ export function initAsk(root: HTMLElement): void {
         if (writing?.id !== msg.id) return;
         delete writing.box.dataset.writing;
         writing.text.textContent = writing.text.textContent?.trim() ?? "";
-        const seconds = msg.ms / 1000;
-        const rate = msg.tokens / seconds;
-        writing.meta.textContent = `Written by ${GENERATOR.name} on your GPU in ${seconds.toFixed(1)} s, ${rate < 10 ? rate.toFixed(1) : Math.round(rate)} tokens a second, from these notes`;
+        writing.meta.textContent = `${writtenBy(GENERATOR.name, "on your GPU", msg.ms, msg.tokens)}, from these notes`;
       } else if (msg.id !== undefined) {
         console.error(`Language model failed to answer: ${msg.message}`);
         if (writing?.id === msg.id) render(result, writing.fallback, writing.question);
@@ -269,8 +376,19 @@ export function initAsk(root: HTMLElement): void {
     embedRow.start.hidden = false;
   }
 
-  if (!flagOn("llm")) return;
-  root.querySelector<HTMLElement>('[data-model="generate"]')!.hidden = false;
-  if ("gpu" in navigator && typeof Worker === "function") generateRow.start.hidden = false;
-  else generateRow.state.textContent = "Needs WebGPU, which this browser doesn't have.";
+  // A heading appears only for what works here: the browser has a WebGPU adapter, or the cluster-llm flag is on and
+  // the cluster's model is answering.
+  function reveal(m: Mode) {
+    root.querySelector<HTMLElement>(`[data-mode="${m}"]`)!.hidden = false;
+    modes.hidden = false;
+  }
+  const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+  if (gpu && typeof Worker === "function")
+    void gpu.requestAdapter().then((adapter) => adapter && reveal("browser"), () => {});
+  void fetchFlags(preview).then((flags) => {
+    if (!flags.clusterLlm || !flags.clusterModel) return;
+    clusterModel = flags.clusterModel;
+    root.querySelector<HTMLElement>("[data-cluster-model]")!.textContent = clusterModel;
+    reveal("cluster");
+  });
 }

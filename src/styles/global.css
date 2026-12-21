@@ -32,6 +32,8 @@
   --wide: 68rem;
   --radius: 10px;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* A long, soft landing for things settling into place as the page scrolls. */
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -84,6 +86,9 @@ a:hover { text-decoration-color: currentColor; }
 .wrap { width: min(100% - 2 * var(--space-m), var(--wide)); margin-inline: auto; }
 section { padding-block: var(--space-xl) 0; scroll-margin-top: 3rem; }
 section > .wrap > h2 { margin-bottom: var(--space-l); }
+/* A section's one lead sentence, when it needs one: it sits under the heading and takes the heading's gap below. */
+section > .wrap > h2:has(+ .lede) { margin-bottom: var(--space-s); }
+.lede { margin: 0 0 var(--space-l); max-width: 46ch; color: var(--muted); font-size: var(--step-1); line-height: 1.45; }
 
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
@@ -107,6 +112,19 @@ section > .wrap > h2 { margin-bottom: var(--space-l); }
 .led[data-up] { background: var(--up); box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--up) 18%, transparent); }
 .led[data-busy] { background: var(--activity); box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--activity) 22%, transparent); animation: blink 900ms steps(2, jump-none) infinite; }
 @keyframes blink { 50% { opacity: 0.35; } }
+/* Scroll reveal (src/scripts/reveal.ts sets data-motion, then data-shown="reveal" on each block as it comes into view;
+   blocks on screen at load get a bare data-shown and don't move). One short rise and fade on the compositor, with no
+   scale so text stays crisp. The media query means switching to reduced motion shows everything at once. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion] :is(section > .wrap > h2, section > .wrap > .lede, [data-reveal], [data-reveal-children] > *):not([data-shown]) {
+    opacity: 0;
+  }
+  :root[data-motion] [data-shown="reveal"] { animation: settle 900ms var(--ease-settle) both; }
+}
+@keyframes settle { from { opacity: 0; transform: translateY(1.25rem); } }
+@keyframes draw-down { from { transform: scaleY(0); } }
+@keyframes draw-across { from { transform: scaleX(0); } }
+
 /* Shared motion. Keyframe names are global even inside a component's scoped <style>, so they are defined once here. */
 @keyframes fade { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(5px); } }

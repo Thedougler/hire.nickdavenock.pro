@@ -1,59 +1,60 @@
 ---
-import { projects as all } from "../data/site";
-const projects = all.filter((p) => !p.hidden);
+import { person } from "../data/site";
 ---
+<!-- The repositories I've pinned on GitHub and my pull requests to other people's projects, as /api/github reports
+     them (src/scripts/github.ts): what I choose to show there is what shows here, so nothing is copied. Without
+     JavaScript, or before they load, the link stands in. -->
 <section id="work" aria-labelledby="work-title">
   <div class="wrap">
     <h2 id="work-title">Projects</h2>
-    <div class="list">
-      {projects.map((p) => (
-        <details class="project" id={`project-${p.id}`}>
-          <summary>
-            <h3>{p.title}</h3>
-            <p class="summary">{p.summary}</p>
-            <span class="toggle" aria-hidden="true"></span>
-          </summary>
-          <div class="detail">
-            {p.detail.map((d) => <p>{d}</p>)}
-            {p.link && <p class="link"><a href={p.link.href}>{p.link.label}</a></p>}
-          </div>
-        </details>
-      ))}
-    </div>
+    <div class="list" data-projects data-reveal-children hidden></div>
+    <p class="all"><a href={person.github}>All my repositories on GitHub</a></p>
   </div>
 </section>
 
 <style>
   .list { border-top: 1px solid var(--line); }
-  .project { border-bottom: 1px solid var(--line); }
-  summary {
+  .list :global(.project) { border-bottom: 1px solid var(--line); }
+  .list :global(summary) {
     display: grid; grid-template-columns: 1fr auto; gap: 0.4rem var(--space-m); align-items: start;
     padding-block: var(--space-m); cursor: pointer; list-style: none;
   }
-  summary::-webkit-details-marker { display: none; }
-  summary:focus-visible { outline-offset: 4px; }
-  @media (min-width: 52rem) { summary { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) 1rem; } }
-  h3 { font-size: var(--step-1); }
-  .summary { color: var(--muted); max-width: 56ch; grid-row: 2; }
-  @media (min-width: 52rem) { .summary { grid-row: auto; } }
-  .toggle { grid-row: 1; grid-column: -2; position: relative; width: 1rem; height: 1rem; margin-top: 0.3em; }
-  .toggle::before, .toggle::after { content: ""; position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; border-radius: 1px; background: var(--muted); transition: transform 200ms var(--ease-out); }
-  .toggle::after { transform: rotate(90deg); }
-  .project[open] .toggle::after { transform: rotate(0deg); }
-  summary:hover .toggle::before, summary:hover .toggle::after { background: var(--ink); }
-
-  .detail { display: grid; gap: 0.8em var(--space-m); padding-bottom: var(--space-m); }
-  .detail p { max-width: 62ch; }
-  @media (min-width: 52rem) {
-    .detail { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) 1rem; }
-    .detail p { grid-column: 2; }
+  .list :global(summary::-webkit-details-marker) { display: none; }
+  .list :global(summary:focus-visible) { outline-offset: 4px; }
+  @media (min-width: 52rem) { .list :global(summary) { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) 1rem; } }
+  .list :global(h3) { font-size: var(--step-1); }
+  .list :global(.summary) { color: var(--muted); max-width: 56ch; grid-row: 2; }
+  @media (min-width: 52rem) { .list :global(.summary) { grid-row: auto; } }
+  .list :global(.toggle) { grid-row: 1; grid-column: -2; position: relative; width: 1rem; height: 1rem; margin-top: 0.3em; }
+  .list :global(.toggle::before), .list :global(.toggle::after) {
+    content: ""; position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; border-radius: 1px; background: var(--muted);
+    transition: transform 200ms var(--ease-out);
   }
-  .detail p + p { margin-top: 0; }
+  .list :global(.toggle::after) { transform: rotate(90deg); }
+  .list :global(.project[open] .toggle::after) { transform: rotate(0deg); }
+  .list :global(summary:hover .toggle::before), .list :global(summary:hover .toggle::after) { background: var(--ink); }
+
+  .list :global(.detail) { display: grid; gap: 0.8em var(--space-m); padding-bottom: var(--space-m); }
+  .list :global(.detail p) { max-width: 62ch; margin: 0; }
+  .list :global(.meta) { color: var(--muted); font-size: var(--step--1); }
+  @media (min-width: 52rem) {
+    .list :global(.detail) { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) 1rem; }
+    .list :global(.detail p) { grid-column: 2; }
+  }
 
   /* Opening a project unfolds its detail where the browser can animate to an auto height. */
   @supports (interpolate-size: allow-keywords) {
-    .project { interpolate-size: allow-keywords; }
-    .project::details-content { height: 0; overflow: clip; transition: height 260ms var(--ease-out), content-visibility 260ms allow-discrete; }
-    .project[open]::details-content { height: auto; }
+    .list :global(.project) { interpolate-size: allow-keywords; }
+    .list :global(.project::details-content) { height: 0; overflow: clip; transition: height 260ms var(--ease-out), content-visibility 260ms allow-discrete; }
+    .list :global(.project[open]::details-content) { height: auto; }
   }
+  .all { margin-top: var(--space-m); }
 </style>
+
+<script>
+  import { fetchGitHub } from "../scripts/github";
+  import { renderProjects } from "../scripts/projects";
+
+  const list = document.querySelector<HTMLElement>("[data-projects]");
+  if (list) void fetchGitHub().then((facts) => facts && renderProjects(list, facts.pinned, facts.upstream));
+</script>

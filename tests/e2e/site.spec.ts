@@ -1,22 +1,20 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { GITHUB, LIVE } from "./fixtures";
 
-// Live figures come from the cluster's Prometheus in production; tests serve a fixed set so answers are stable. The
-// Hugging Face Hub is blocked, so the model that starts loading near the Ask section fails fast and answers stay on
-// keyword matching; model.spec.ts covers the real model.
-const LIVE = {
-  machines_online: 4, machines_expected: 4, pods_running: 212, workloads: 87,
-  uptime_7d_ratio: 0.9994, check_response_seconds: 0.038, deploys_day: 12, ci_jobs_day: 140, pull_requests_merged: 2213,
-  at: "2026-12-19T00:00:00Z",
-};
-
-async function open(page: Page) {
+// The live figures and my GitHub account are queried in production; tests serve a fixed set so answers are stable.
+// The Hugging Face Hub is blocked, so the model that starts loading near the AI section fails fast and answers stay on
+// keyword matching; model.spec.ts covers the real model. WebGPU is hidden, as on CI's GPU-less browsers, so the
+// browser's language model never shows up by chance.
+async function open(page: Page, path = "/") {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined }));
   await page.route("**/api/live", (r) => r.fulfill({ json: LIVE }));
+  await page.route("**/api/github", (r) => r.fulfill({ json: GITHUB }));
   await page.route("https://huggingface.co/**", (r) => r.abort());
-  await page.goto("/");
+  await page.goto(path);
   return errors;
 }
 
@@ -61,6 +59,26 @@ test("no serious accessibility problems", async ({ page }) => {
   expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
 });
 
+test("blocks settle in as they come into view, and nothing on screen at load waits", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await open(page);
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "");
+  await expect(page.locator("#hero-title")).toHaveCSS("opacity", "1");
+  const heading = page.locator("#contact-title");
+  await expect(heading).not.toHaveAttribute("data-shown");
+  await expect(heading).toHaveCSS("opacity", "0");
+  await heading.scrollIntoViewIfNeeded();
+  await expect(heading).toHaveAttribute("data-shown", "reveal");
+  await expect(heading).toHaveCSS("opacity", "1");
+});
+
+test("with reduced motion, nothing is hidden for a reveal", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page);
+  await expect(page.locator("html")).not.toHaveAttribute("data-motion");
+  await expect(page.locator("#contact-title")).toHaveCSS("opacity", "1");
+});
+
 test("nothing overflows sideways", async ({ page }) => {
   await open(page);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -81,12 +99,22 @@ test("the live trace names the pod that answered, in the hero and along the rout
   await expect(route.locator("[data-timing]")).toContainText("The server answered in");
 });
 
-test("the homelab shows its live reliability figures", async ({ page }) => {
+test("my lab shows its live reliability figures and the year's output on GitHub", async ({ page }) => {
   await open(page);
   const stats = page.locator("[data-stats]");
   await expect(stats).toBeVisible();
   await expect(stats.locator('[data-stat="uptime"] dd')).toHaveText("99.94%");
   await expect(stats.locator('[data-stat="prs"] dd')).toHaveText("2,213");
+  await expect(stats.locator('[data-stat="commits"] dd')).toHaveText("17,572");
+});
+
+test("projects are my pinned repositories and my pull requests upstream", async ({ page }) => {
+  await open(page);
+  const list = page.locator("[data-projects]");
+  await expect(list.locator("h3")).toHaveText(["hob", "medik8s/self-node-remediation"]);
+  await list.locator("summary", { hasText: "medik8s/self-node-remediation" }).click();
+  await expect(list).toContainText("Open at medik8s/self-node-remediation, a project with 150 stars, since 10 December 2026.");
+  await expect(list.getByRole("link", { name: "The pull request on GitHub" })).toHaveAttribute("href", /pull\/408$/);
 });
 
 test("the live figures stay hidden when the cluster can't be reached", async ({ page }) => {
@@ -107,35 +135,72 @@ test("the request path explorer works from the keyboard", async ({ page }) => {
   await expect(page.getByRole("tab", { name: /This site's pod/ })).toBeFocused();
 });
 
-test("asking a question answers from the write-ups", async ({ page }) => {
+test("the lookup answers from live data, word for word, and says when no figure answers", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "What happens when a node dies?" }).click();
-  await expect(page.locator("[data-ask-result]")).toContainText("hardware watchdog");
-  await page.getByLabel("Your question").fill("How many pods are running right now?");
+  await page.getByRole("button", { name: "How many pods are running right now?" }).click();
+  await expect(page.locator("[data-ask-result]")).toContainText("Right now 212 pods are running across 87 workloads.");
+  await page.getByLabel("Your question").fill("How much do you commit?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(page.locator("[data-ask-result]")).toContainText("212 pods are running");
-  await page.getByLabel("Your question").fill("favourite pizza topping");
+  await expect(page.locator("[data-ask-result]")).toContainText("In the last year on GitHub I made 17,572 commits");
+  await page.getByLabel("Your question").fill("How are backups done?");
   await page.keyboard.press("Enter");
-  await expect(page.locator("[data-ask-result]")).toContainText("I don't have a write-up");
+  await expect(page.locator("[data-ask-result]")).toContainText('No figure answers "How are backups done?"');
 });
 
-test("the language model stays hidden unless its feature flag is on", async ({ page }) => {
+test("in a browser without WebGPU and with the cluster's flag off, only the lookup shows", async ({ page }) => {
   await open(page);
-  await expect(page.locator('[data-model="generate"]')).toBeHidden();
-  await page.goto("/?llm=on");
-  await expect(page.locator('[data-model="generate"]')).toBeVisible();
-  await page.goto("/");
-  await expect(page.locator('[data-model="generate"]'), "the flag is remembered").toBeVisible();
-  await page.goto("/?llm=off");
-  await expect(page.locator('[data-model="generate"]')).toBeHidden();
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator('[data-panel="lookup"]')).toBeVisible();
+  await expect(page.locator("[data-modes]")).toBeHidden();
+  await expect(page.locator('[data-panel="cluster"]')).toBeHidden();
+});
+
+test("a how question the lookup can't answer is handed to a language model", async ({ page }) => {
+  await page.route("**/api/flags*", (r) => r.fulfill({ json: { clusterLlm: true, clusterModel: "qwen3-4b" } }));
+  await page.route("**/api/chat", (r) =>
+    r.fulfill({ headers: { "content-type": "text/event-stream" }, body: 'data: {"t":"Longhorn backs up every volume."}\n\nevent: done\ndata: {"tokens":6,"ms":600}\n\n' }),
+  );
+  await open(page);
+  await expect(page.locator('[data-mode="cluster"]')).toBeVisible();
+  await page.getByLabel("Your question").fill("How are backups done?");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Ask the model on my cluster" }).click();
+  await expect(page.getByRole("radio", { name: "On my cluster" })).toBeChecked();
+  await expect(page.locator("[data-ask-result] .answer-text")).toHaveText("Longhorn backs up every volume.");
+});
+
+test("the cluster's language model appears once its flag is on, for a preview visitor first, and streams answers", async ({ page }) => {
+  const flagRequests: string[] = [];
+  await page.route("**/api/flags*", (r) => {
+    flagRequests.push(r.request().url());
+    return r.fulfill({ json: { clusterLlm: true, clusterModel: "qwen3-4b" } });
+  });
+  await page.route("**/api/chat", (r) =>
+    r.fulfill({
+      headers: { "content-type": "text/event-stream" },
+      body: 'data: {"t":"Longhorn backs up "}\n\ndata: {"t":"every volume."}\n\nevent: done\ndata: {"tokens":2,"ms":800}\n\n',
+    }),
+  );
+  await open(page);
+  await page.goto("/?preview=on");
+  await expect.poll(() => flagRequests.some((u) => u.endsWith("?preview=1"))).toBe(true);
+  await page.getByRole("radio", { name: "On my cluster" }).check();
+  await expect(page.locator('[data-panel="cluster"] [data-cluster-model]')).toHaveText("qwen3-4b");
+  await page.getByRole("button", { name: "How many pods are running right now?" }).click();
+  await expect(page.locator("[data-ask-result] .answer-text")).toHaveText("Longhorn backs up every volume.");
+  await expect(page.locator("[data-ask-result] .answer-meta")).toHaveText("Written by qwen3-4b on my cluster in 0.8 s, 2.5 tokens a second");
+  // Scroll motion fades blocks in; check them settled, as the page-wide accessibility test does.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const results = await new AxeBuilder({ page }).include("[data-ask]").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
 });
 
 test("the AI model falls back to keywords when it can't load", async ({ page }) => {
   await open(page);
-  await page.locator("#ask").scrollIntoViewIfNeeded();
+  await page.locator("#ai").scrollIntoViewIfNeeded();
   await expect(page.locator('[data-model="embed"] [data-state]')).toContainText("Couldn't start", { timeout: 30_000 });
-  await page.getByRole("button", { name: "How are backups done?" }).click();
-  await expect(page.locator("[data-ask-result]")).toContainText("off-site");
+  await page.getByRole("button", { name: "What's the uptime this week?" }).click();
+  await expect(page.locator("[data-ask-result]")).toContainText("99.94% of service checks passed");
 });
 
 test("the contact form validates and sends", async ({ page }) => {
@@ -164,7 +229,7 @@ test("web vitals are reported to the server", async ({ page }) => {
   page.on("request", (r) => { if (r.url().endsWith("/api/rum")) beacons.push(r.postData() ?? ""); });
   await open(page);
   await page.waitForLoadState("networkidle");
-  await page.getByRole("link", { name: "Get in touch" }).click(); // an interaction, so INP can settle
+  await page.getByRole("link", { name: "Tell me about the role" }).click(); // an interaction, so INP can settle
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect.poll(() => beacons.some((b) => b.includes('"kind":"view"'))).toBe(true);
   await expect.poll(() => beacons.some((b) => b.includes('"name":"TTFB"'))).toBe(true);

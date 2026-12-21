@@ -1,49 +1,88 @@
 ---
 import { GENERATOR } from "../scripts/ask/prompt";
+import Sources from "./Sources.astro";
 
+// Objective questions, which the lookup answers from data (tests/unit/search.test.ts routes each one).
 const suggestions = [
-  "What happens when a node dies?",
-  "How does a change get deployed?",
   "How many pods are running right now?",
-  "How are backups done?",
-  "Is anything exposed to the internet?",
+  "What's the uptime this week?",
+  "How often do you deploy?",
+  "How much do you commit?",
+  "What languages do you write?",
 ];
 ---
-<section id="ask" aria-labelledby="ask-title">
+<section id="ai" aria-labelledby="ai-title">
   <div class="wrap">
-    <h2 id="ask-title">Ask about my homelab</h2>
+    <h2 id="ai-title">I can put AI to work</h2>
 
-    <div class="ask" data-ask>
-      <p class="intro">
-        AI answers here, running entirely in your browser: no server, no API key, and nothing you type leaves your
-        device.
-      </p>
+    <div class="ask" data-ask data-reveal-children>
+      <!-- One radio heading per way of answering. A language model's heading appears only where it works: the browser's
+           when this browser has WebGPU, the cluster's while its feature flag is on and it answers (src/scripts/flags.ts).
+           With one heading left, the row stays hidden. -->
+      <fieldset class="modes" data-modes hidden>
+        <legend class="visually-hidden">How the answer is made</legend>
+        <label class="mode"><input type="radio" name="mode" value="lookup" checked /> When not to generate</label>
+        <label class="mode" data-mode="browser" hidden><input type="radio" name="mode" value="browser" /> In your browser</label>
+        <label class="mode" data-mode="cluster" hidden><input type="radio" name="mode" value="cluster" /> On my cluster</label>
+      </fieldset>
 
-      <ul class="models" aria-label="AI models in your browser">
-        <li class="model" data-model="embed">
-          <span class="led" data-led></span>
-          <span class="name">BGE small</span>
-          <span class="state"><span data-state aria-live="polite">Finds the write-up that answers you.</span> <span class="detail" data-detail></span></span>
-          <span class="action">
-            <progress max="1" value="0" data-progress hidden aria-label="BGE small download"></progress>
-            <button class="button" type="button" data-start hidden>Turn on (35 MB)</button>
-          </span>
-        </li>
-        <!-- The language model is behind the `llm` feature flag (src/scripts/flags.ts) until it's ready. -->
-        <li class="model" data-model="generate" hidden>
-          <span class="led" data-led></span>
-          <span class="name">{GENERATOR.name}</span>
-          <span class="state"><span data-state aria-live="polite">A language model that writes the answer on your GPU.</span> <span class="detail" data-detail></span></span>
-          <span class="action">
-            <progress max="1" value="0" data-progress hidden aria-label={`${GENERATOR.name} download`}></progress>
-            <button class="button primary" type="button" data-start hidden>Run it in your browser (500 MB)</button>
-          </span>
-        </li>
-      </ul>
+      <div class="panel" data-panel="lookup">
+        <p class="intro">
+          Facts shouldn't be generated. A small model in your browser matches your question to a live figure, and shows
+          it word for word.
+        </p>
+        <Sources items={["huggingface", "prometheus", "github"]} />
+        <ul class="models">
+          <li class="model" data-model="embed">
+            <span class="led" data-led></span>
+            <span class="name">BGE small</span>
+            <span class="state"><span data-state aria-live="polite">Finds the write-up that answers you.</span> <span class="detail" data-detail></span></span>
+            <span class="action">
+              <progress max="1" value="0" data-progress hidden aria-label="BGE small download"></progress>
+              <button class="button" type="button" data-start hidden>Turn on (35 MB)</button>
+            </span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="panel" data-panel="browser" hidden>
+        <p class="intro">
+          A language model running entirely in your browser, on your GPU, answering from live data and current
+          documentation.
+        </p>
+        <Sources items={["webgpu", "huggingface", "prometheus", "github", "context7"]} />
+        <ul class="models">
+          <li class="model" data-model="generate">
+            <span class="led" data-led></span>
+            <span class="name">{GENERATOR.name}</span>
+            <span class="state"><span data-state aria-live="polite">Writes the answer on your GPU.</span> <span class="detail" data-detail></span></span>
+            <span class="action">
+              <progress max="1" value="0" data-progress hidden aria-label={`${GENERATOR.name} download`}></progress>
+              <button class="button primary" type="button" data-start>Run it in your browser (500 MB)</button>
+            </span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="panel" data-panel="cluster" hidden>
+        <p class="intro">A language model on my own K3s cluster, answering from the same live data and documentation.</p>
+        <Sources items={["k3s", "prometheus", "github", "context7"]} />
+        <ul class="models">
+          <li class="model" data-model="cluster">
+            <span class="led" data-led data-up></span>
+            <span class="name" data-cluster-model></span>
+            <span class="state"><span data-state aria-live="polite">Running on my cluster.</span> <span class="detail" data-detail></span></span>
+            <span class="action">
+              <progress max="1" value="0" data-progress hidden aria-label="Cluster model"></progress>
+              <button class="button" type="button" data-start hidden></button>
+            </span>
+          </li>
+        </ul>
+      </div>
 
       <form class="query" data-ask-form role="search">
         <label class="visually-hidden" for="ask-input">Your question</label>
-        <input id="ask-input" name="q" type="search" placeholder="Ask anything about the homelab" autocomplete="off" maxlength="300" />
+        <input id="ask-input" name="q" type="search" placeholder="Ask about my lab or my work" autocomplete="off" maxlength="300" />
         <button class="button primary" type="submit">Ask</button>
       </form>
       <ul class="suggestions" aria-label="Example questions">
@@ -57,9 +96,28 @@ const suggestions = [
 
 <style>
   .ask { max-width: 48rem; display: grid; gap: var(--space-m); }
-  .intro { color: var(--muted); font-size: var(--step-1); line-height: 1.45; max-width: 46ch; margin-top: calc(-1 * var(--space-m)); }
 
-  /* The two models as a status page: LED, name, what it's doing, and its one action. */
+  /* The radio headings: the chosen one reads as the heading, the others wait in grey. */
+  .modes { display: flex; flex-wrap: wrap; gap: 0.25rem var(--space-m); margin: calc(-1 * var(--space-s)) 0 0; padding: 0; border: 0; }
+  .mode {
+    position: relative; cursor: pointer; padding-block: 0.2em;
+    font-size: var(--step-1); font-weight: 600; letter-spacing: -0.015em; color: var(--muted); transition: color 150ms;
+  }
+  .mode input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .mode:hover { color: var(--ink); }
+  .mode:has(:checked) { color: var(--ink); text-decoration: underline 2px; text-underline-offset: 0.4em; }
+  .mode:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+
+  .panel { display: grid; gap: var(--space-m); }
+  /* What powers the answer belongs to the sentence above it. */
+  .panel > .intro + :global(.sources) { margin-top: calc(var(--space-s) - var(--space-m)); }
+  /* Switching heading shows a panel, which restarts its children's animation: the new one fades in. */
+  .panel > * { animation: fade 200ms var(--ease-out); }
+  /* Without the headings row, the first sentence sits where the row would have. */
+  .modes[hidden] + .panel { margin-top: calc(-1 * var(--space-s)); }
+  .intro { color: var(--muted); font-size: var(--step-1); line-height: 1.45; max-width: 46ch; }
+
+  /* Each model as a status line: LED, name, what it's doing, and its one action. */
   .models { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; }
   .model {
     display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; align-items: center;

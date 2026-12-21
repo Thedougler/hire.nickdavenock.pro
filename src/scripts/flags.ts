@@ -1,20 +1,30 @@
-// Feature flags for work in progress, so it can be tried on the live site before visitors see it. Open the page with
-// ?<flag>=on to turn a flag on in this browser (it is remembered), and ?<flag>=off to turn it off again.
-// - llm: the in-browser language model in "Ask about my homelab".
-export type Flag = "llm";
+// Feature flags, decided by flagd in the cluster (server/flags.go); flipping one is a pull request in homelab-ops.
+// /api/flags answers for this visitor, once per page. Opening the site with ?preview=on marks this browser as a
+// preview visitor (remembered; ?preview=off forgets it), whom the flags' targeting turns features on for before they
+// are live for everyone. Everything stays off when the flags can't be read.
+export type Flags = { clusterLlm: boolean; clusterModel?: string };
 
-type FlagStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+type PreviewStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-export function flagOn(flag: Flag, search: string = location.search, storage?: FlagStorage): boolean {
-  const asked = new URLSearchParams(search).get(flag);
-  const key = `flag:${flag}`;
+export function previewOn(search: string = location.search, storage?: PreviewStorage): boolean {
+  const asked = new URLSearchParams(search).get("preview");
   try {
     const store = storage ?? localStorage;
-    if (asked === "on") store.setItem(key, "on");
-    else if (asked === "off") store.removeItem(key);
-    return store.getItem(key) === "on";
+    if (asked === "on") store.setItem("preview", "on");
+    else if (asked === "off") store.removeItem("preview");
+    return store.getItem("preview") === "on";
   } catch {
-    // Storage can be blocked (some private modes); the flag then lasts for this page only.
+    // Storage can be blocked (some private modes); preview then lasts for this page only.
     return asked === "on";
   }
+}
+
+const OFF: Flags = { clusterLlm: false };
+let shared: Promise<Flags> | null = null;
+
+export function fetchFlags(preview: boolean = previewOn(), fetchImpl: typeof fetch = fetch): Promise<Flags> {
+  shared ??= fetchImpl(`/api/flags${preview ? "?preview=1" : ""}`, { headers: { accept: "application/json" } })
+    .then((r) => (r.ok ? (r.json() as Promise<Flags>) : OFF))
+    .catch(() => OFF);
+  return shared;
 }

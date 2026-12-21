@@ -46,15 +46,16 @@ async function generate(id: number, question: string, notes: Note[]): Promise<vo
   // list. Short, grounded answers need no reasoning trace, and skipping it is several times faster.
   const templateOptions = { add_generation_prompt: true, return_dict: true, enable_thinking: false } as const;
   const inputs = tokenizer.apply_chat_template(buildMessages(question, notes), templateOptions) as Record<string, unknown>;
-  let tokens = 0;
   const started = performance.now();
   const streamer = new TextStreamer(tokenizer, {
     skip_prompt: true,
     skip_special_tokens: true,
     callback_function: (text: string) => self.postMessage({ type: "token", id, text }),
-    token_callback_function: () => tokens++,
   });
-  await model.generate({ ...inputs, max_new_tokens: 160, do_sample: false, repetition_penalty: 1.05, streamer, stopping_criteria: stop });
+  const output = (await model.generate({ ...inputs, max_new_tokens: 160, do_sample: false, repetition_penalty: 1.05, streamer, stopping_criteria: stop })) as { dims: number[] };
+  // The streamer's token callback isn't called in every Transformers.js build (it reported 0 tokens a second); the
+  // output's length minus the prompt's is the count of tokens actually written.
+  const tokens = output.dims[1] - (inputs.input_ids as { dims: number[] }).dims[1];
   self.postMessage({ type: "done", id, tokens, ms: performance.now() - started });
 }
 

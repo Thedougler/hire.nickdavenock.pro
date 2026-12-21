@@ -1,0 +1,21 @@
+---
+import { about } from "../data/site";
+---
+<!-- How I work: a résumé's profile, in my own words. Each paragraph leads with the claim in bold, then where it shows. -->
+<section id="about" aria-labelledby="about-title">
+  <div class="wrap">
+    <h2 id="about-title">How I work</h2>
+    <p class="lede">{about.lede}</p>
+    <div class="traits" data-reveal-children>
+      {about.traits.map((t) => <p><strong>{t.title}</strong> {t.body}</p>)}
+    </div>
+  </div>
+</section>
+
+<style>
+  /* Two columns of short paragraphs on a wide screen, one on a phone; the line stays under 70 characters. */
+  .traits { display: grid; gap: var(--space-m) var(--space-l); max-width: 72rem; }
+  @media (min-width: 52rem) { .traits { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  p { margin: 0; max-width: 62ch; color: var(--muted); }
+  strong { color: var(--ink); font-weight: 600; }
+</style>

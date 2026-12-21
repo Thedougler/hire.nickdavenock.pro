@@ -13,6 +13,7 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
+	"unicode/utf8"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/testutil"
@@ -28,6 +29,7 @@ func testSite() fstest.MapFS {
 		"_astro/app.abc123.js": {Data: []byte("console.log(1)")},
 		"_astro/model.wasm":    {Data: []byte{0, 97, 115, 109}},
 		"favicon.svg":          {Data: []byte("<svg/>")},
+		"prompt.json":          {Data: []byte(`{"system":"Answer from the notes only.","notes":[{"topic":"Backups","text":"Longhorn backs up every volume."}]}`)},
 	}
 }
 
@@ -470,7 +472,7 @@ func TestAdmin(t *testing.T) {
 }
 
 func TestRouteGroupIsBounded(t *testing.T) {
-	for path, want := range map[string]string{"/": "page", "/_astro/x.js": "asset", "/api/rum": "rum", "/wp-login.php": "other", "/api/x": "other"} {
+	for path, want := range map[string]string{"/": "page", "/_astro/x.js": "asset", "/api/rum": "rum", "/api/github": "github", "/api/docs": "docs", "/wp-login.php": "other", "/api/x": "other"} {
 		if got := routeGroup(path); got != want {
 			t.Errorf("%s: %s, want %s", path, got, want)
 		}
@@ -483,5 +485,605 @@ func TestAcceptsEncoding(t *testing.T) {
 		if got := acceptsEncoding(header, "br"); got != want {
 			t.Errorf("%q: %v", header, got)
 		}
+	}
+}
+
+// newFakeFlagd answers OFREP bulk evaluations like the homelab's flags: every flag on for a preview visitor, off for
+// everyone else. It also returns a flag the site doesn't know, which must be ignored.
+func newFakeFlagd(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/ofrep/v1/evaluate/flags" {
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+		}
+		var body struct {
+			Context map[string]any `json:"context"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		on := body.Context["preview"] == true
+		_ = json.NewEncoder(w).Encode(map[string]any{"flags": []map[string]any{
+			{"key": "cluster-llm", "value": on}, {"key": "something-else", "value": true},
+		}})
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// newFakeLLM is an OpenAI-compatible server: it lists one model and streams a two-piece answer. chatStatus makes the
+// answer fail instead; the request body is kept in got.
+func newFakeLLM(t *testing.T, chatStatus int, got *atomic.Value) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v1/models", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"object":"list","data":[{"id":"qwen3-4b"}]}`)
+	})
+	mux.HandleFunc("POST /v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got.Store(string(b))
+		if chatStatus != http.StatusOK {
+			w.WriteHeader(chatStatus)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		for _, data := range []string{
+			`{"choices":[{"delta":{"role":"assistant"}}]}`,
+			`{"choices":[{"delta":{"content":"Longhorn backs up "}}]}`,
+			`{"choices":[{"delta":{"content":"every volume."}}]}`,
+			`[DONE]`,
+		} {
+			_, _ = io.WriteString(w, "data: "+data+"\n\n")
+		}
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func flagsFor(t *testing.T, h http.Handler, path string) map[string]any {
+	t.Helper()
+	rec := get(t, h, path, nil)
+	var out map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != 200 {
+		t.Fatalf("%s: %d %s", path, rec.Code, rec.Body)
+	}
+	return out
+}
+
+func postChat(h http.Handler, body, ip string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/api/chat", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Cf-Connecting-Ip", ip)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestFlagsAreOffWithoutFlagd(t *testing.T) {
+	out := flagsFor(t, newTestApp(t, config{}).siteHandler(), "/api/flags?preview=1")
+	if out["clusterLlm"] != false {
+		t.Fatalf("%v", out)
+	}
+	if _, ok := out["browserLlm"]; ok {
+		t.Errorf("the in-browser model is no longer flagged: %v", out)
+	}
+}
+
+func TestClusterFlagNeedsAnAnsweringModel(t *testing.T) {
+	flagd := newFakeFlagd(t)
+	llm := newFakeLLM(t, http.StatusOK, &atomic.Value{})
+	h := newTestApp(t, config{flagsURL: flagd.URL, llmURL: llm.URL}).siteHandler()
+	if out := flagsFor(t, h, "/api/flags"); out["clusterLlm"] != false {
+		t.Fatalf("visitor: %v", out)
+	}
+	out := flagsFor(t, h, "/api/flags?preview=1")
+	if out["clusterLlm"] != true || out["clusterModel"] != "qwen3-4b" {
+		t.Fatalf("preview: %v", out)
+	}
+	if _, ok := out["browserLlm"]; ok {
+		t.Errorf("the in-browser model is no longer flagged: %v", out)
+	}
+
+	llm.Close() // deployed but down: the flag is on, the model doesn't answer
+	h = newTestApp(t, config{flagsURL: flagd.URL, llmURL: llm.URL}).siteHandler()
+	if out := flagsFor(t, h, "/api/flags?preview=1"); out["clusterLlm"] != false || out["clusterModel"] != nil {
+		t.Fatalf("model down: %v", out)
+	}
+
+	flagd.Close() // flags unreachable: nothing unfinished shows
+	h = newTestApp(t, config{flagsURL: flagd.URL}).siteHandler()
+	if out := flagsFor(t, h, "/api/flags?preview=1"); out["clusterLlm"] != false {
+		t.Fatalf("flagd down: %v", out)
+	}
+}
+
+func TestChatStreamsAnAnswerFromTheWriteUps(t *testing.T) {
+	got := &atomic.Value{}
+	h := newTestApp(t, config{flagsURL: newFakeFlagd(t).URL, llmURL: newFakeLLM(t, http.StatusOK, got).URL}).siteHandler()
+	rec := postChat(h, `{"question":"  How are backups done?  ","preview":true}`, "203.0.113.9")
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "text/event-stream" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{`data: {"t":"Longhorn backs up "}`, `data: {"t":"every volume."}`, "event: done\ndata: {\"ms\":"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("stream lacks %q:\n%s", want, body)
+		}
+	}
+	var sent struct {
+		Model    string `json:"model"`
+		Stream   bool   `json:"stream"`
+		Messages []struct{ Role, Content string }
+	}
+	_ = json.Unmarshal([]byte(got.Load().(string)), &sent)
+	if sent.Model != "qwen3-4b" || !sent.Stream || len(sent.Messages) != 2 {
+		t.Fatalf("upstream request: %+v", sent)
+	}
+	if !strings.Contains(sent.Messages[0].Content, "- Backups: Longhorn backs up every volume.") {
+		t.Errorf("the system prompt must carry the write-ups: %q", sent.Messages[0].Content)
+	}
+	if !strings.HasSuffix(sent.Messages[1].Content, "Question: How are backups done?") {
+		t.Errorf("user message: %q", sent.Messages[1].Content)
+	}
+}
+
+func TestChatOnlyAnswersWhileLiveAndWithinLimits(t *testing.T) {
+	flagd := newFakeFlagd(t)
+	h := newTestApp(t, config{flagsURL: flagd.URL, llmURL: newFakeLLM(t, http.StatusOK, &atomic.Value{}).URL}).siteHandler()
+	if rec := postChat(h, `{"question":"Hi"}`, "203.0.113.1"); rec.Code != 404 {
+		t.Errorf("flag off for this visitor: %d", rec.Code)
+	}
+	for _, q := range []string{`{"question":"   ","preview":true}`, `{"question":"` + strings.Repeat("a", 301) + `","preview":true}`, `not json`} {
+		if rec := postChat(h, q, "203.0.113.1"); rec.Code != 400 {
+			t.Errorf("%.40s: %d", q, rec.Code)
+		}
+	}
+	for i := range 10 {
+		if rec := postChat(h, `{"question":"Hi","preview":true}`, "203.0.113.2"); rec.Code != 200 {
+			t.Fatalf("question %d: %d", i+1, rec.Code)
+		}
+	}
+	if rec := postChat(h, `{"question":"Hi","preview":true}`, "203.0.113.2"); rec.Code != 429 {
+		t.Errorf("eleventh question in ten minutes: %d", rec.Code)
+	}
+
+	failing := newTestApp(t, config{flagsURL: flagd.URL, llmURL: newFakeLLM(t, http.StatusInternalServerError, &atomic.Value{}).URL})
+	rec := postChat(failing.siteHandler(), `{"question":"Hi","preview":true}`, "203.0.113.3")
+	var msg map[string]string
+	_ = json.Unmarshal(rec.Body.Bytes(), &msg)
+	if rec.Code != 502 || msg["message"] == "" {
+		t.Errorf("model failing: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// githubAnswer is a GraphQL answer with one private repository that still carries README text and a link (which
+// must never leave the server), a public one without a language, a newer organisation repository, and a private
+// pin that must be dropped.
+const githubAnswer = `{"data":{
+  "user":{
+    "contributionsCollection":{"contributionCalendar":{"totalContributions":25088},"totalCommitContributions":17572,
+      "totalPullRequestContributions":3008,"totalIssueContributions":4448},
+    "repositories":{"nodes":[
+      {"owner":{"login":"Thedougler"},"name":"homelab-ops","description":"Homelab.","primaryLanguage":{"name":"Python"},
+       "pushedAt":"2026-12-20T10:00:00Z","isPrivate":true,"url":"https://github.com/Thedougler/homelab-ops",
+       "readme":{"text":"# Homelab\n\nSecret machine names live here.\n"}},
+      {"owner":{"login":"Thedougler"},"name":"notes","description":null,"primaryLanguage":null,
+       "pushedAt":"2026-12-01T10:00:00Z","isPrivate":false,"url":"https://github.com/Thedougler/notes","readme":null}
+    ]},
+    "pinnedItems":{"nodes":[
+      {"owner":{"login":"Thedougler"},"name":"vscode-server","description":"Editor.","primaryLanguage":{"name":"TypeScript"},
+       "pushedAt":"2026-11-01T10:00:00Z","isPrivate":false,"url":"https://github.com/Thedougler/vscode-server",
+       "readme":{"text":"# vscode-server\n\n[![CI](https://x/badge.svg)](https://x)\n\nRuns **VS Code** in a\n[browser](https://example.com).\n\nMore.\n"}},
+      {"owner":{"login":"Thedougler"},"name":"homelab-ops","description":"Homelab.","primaryLanguage":{"name":"Python"},
+       "pushedAt":"2026-12-20T10:00:00Z","isPrivate":true,"url":"https://github.com/Thedougler/homelab-ops",
+       "readme":{"text":"Secret."}}
+    ]},
+    "pullRequests":{"nodes":[
+      {"title":"Own work","url":"https://github.com/Thedougler/notes/pull/1","state":"MERGED","createdAt":"2026-12-21T00:00:00Z","mergedAt":"2026-12-21T01:00:00Z",
+       "repository":{"nameWithOwner":"Thedougler/notes","isPrivate":false,"owner":{"login":"Thedougler"},"stargazerCount":0}},
+      {"title":"Hob work","url":"https://github.com/hobvtt/hob/pull/2","state":"OPEN","createdAt":"2026-12-20T23:00:00Z","mergedAt":null,
+       "repository":{"nameWithOwner":"hobvtt/hob","isPrivate":false,"owner":{"login":"hobvtt"},"stargazerCount":3}},
+      {"title":"Private client fix","url":"https://github.com/acme/secret/pull/3","state":"MERGED","createdAt":"2026-12-20T22:00:00Z","mergedAt":"2026-12-20T22:30:00Z",
+       "repository":{"nameWithOwner":"acme/secret","isPrivate":true,"owner":{"login":"acme"},"stargazerCount":0}},
+      {"title":"Fence nodes before remediation","url":"https://github.com/medik8s/self-node-remediation/pull/408","state":"OPEN","createdAt":"2026-12-19T10:00:00+02:00","mergedAt":null,
+       "repository":{"nameWithOwner":"medik8s/self-node-remediation","isPrivate":false,"owner":{"login":"medik8s"},"stargazerCount":123}},
+      {"title":"Fix 2","url":"https://github.com/up/b/pull/2","state":"MERGED","createdAt":"2026-12-18T00:00:00Z","mergedAt":"2026-12-18T05:00:00Z",
+       "repository":{"nameWithOwner":"up/b","isPrivate":false,"owner":{"login":"up"},"stargazerCount":5}},
+      {"title":"Fix 3","url":"https://github.com/up/c/pull/3","state":"MERGED","createdAt":"2026-12-17T00:00:00Z","mergedAt":"2026-12-17T05:00:00Z",
+       "repository":{"nameWithOwner":"up/c","isPrivate":false,"owner":{"login":"up"},"stargazerCount":5}},
+      {"title":"Fix 4","url":"https://github.com/up/d/pull/4","state":"OPEN","createdAt":"2026-12-16T00:00:00Z","mergedAt":null,
+       "repository":{"nameWithOwner":"up/d","isPrivate":false,"owner":{"login":"up"},"stargazerCount":5}},
+      {"title":"Fix 5","url":"https://github.com/up/e/pull/5","state":"OPEN","createdAt":"2026-12-15T00:00:00Z","mergedAt":null,
+       "repository":{"nameWithOwner":"up/e","isPrivate":false,"owner":{"login":"up"},"stargazerCount":5}},
+      {"title":"Fix 6","url":"https://github.com/up/f/pull/6","state":"OPEN","createdAt":"2026-12-14T00:00:00Z","mergedAt":null,
+       "repository":{"nameWithOwner":"up/f","isPrivate":false,"owner":{"login":"up"},"stargazerCount":5}},
+      {"title":"Fix 7, one too many","url":"https://github.com/up/g/pull/7","state":"OPEN","createdAt":"2026-12-13T00:00:00Z","mergedAt":null,
+       "repository":{"nameWithOwner":"up/g","isPrivate":false,"owner":{"login":"up"},"stargazerCount":5}}
+    ]}
+  },
+  "organization":{"repositories":{"nodes":[
+    {"owner":{"login":"hobvtt"},"name":"hob","description":"A tabletop.","primaryLanguage":{"name":"TypeScript"},
+     "pushedAt":"2026-12-21T09:00:00Z","isPrivate":false,"url":"https://github.com/hobvtt/hob",
+     "readme":{"text":"Hob is a virtual tabletop."}}
+  ]}}
+}}`
+
+// newFakeGitHub answers GraphQL with githubAnswer, or 500 while failing is set, counting the calls.
+func newFakeGitHub(t *testing.T, calls *atomic.Int32, failing *atomic.Bool) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Method != http.MethodPost || r.Header.Get("Authorization") != "bearer gh-token" {
+			t.Errorf("unexpected %s with %q", r.Method, r.Header.Get("Authorization"))
+		}
+		if failing.Load() {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		_, _ = io.WriteString(w, githubAnswer)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// newGitHubApp is a test app reading the fake GitHub, on a clock the test moves.
+func newGitHubApp(t *testing.T, cfg config, github string, clock *atomic.Int64) *app {
+	t.Helper()
+	cfg.githubToken = "gh-token"
+	a := newTestApp(t, cfg)
+	a.github.url = github
+	a.github.now = func() time.Time { return time.Unix(clock.Load(), 0) }
+	return a
+}
+
+func TestGitHubFacts(t *testing.T) {
+	var calls atomic.Int32
+	var clock atomic.Int64
+	clock.Store(1_800_000_000)
+	h := newGitHubApp(t, config{}, newFakeGitHub(t, &calls, &atomic.Bool{}).URL, &clock).siteHandler()
+	rec := get(t, h, "/api/github", nil)
+	if rec.Code != 200 || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	var body struct {
+		At            string
+		Contributions map[string]int
+		Repositories  []map[string]any
+		Pinned        []map[string]any
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.At != "2027-01-15T08:00:00Z" {
+		t.Errorf("at %q", body.At)
+	}
+	if c := body.Contributions; c["total"] != 25088 || c["commits"] != 17572 || c["pullRequests"] != 3008 || c["issues"] != 4448 {
+		t.Errorf("contributions %v", c)
+	}
+	var names []string
+	for _, r := range body.Repositories {
+		names = append(names, r["owner"].(string)+"/"+r["name"].(string))
+	}
+	if strings.Join(names, " ") != "hobvtt/hob Thedougler/homelab-ops Thedougler/notes" {
+		t.Errorf("repositories must merge both owners, newest push first: %v", names)
+	}
+	private := body.Repositories[1]
+	if len(private) != 6 || private["private"] != true || private["language"] != "Python" || private["pushedAt"] != "2026-12-20T10:00:00Z" {
+		t.Errorf("a private repository carries only owner, name, description, language, pushedAt and private: %v", private)
+	}
+	if strings.Contains(rec.Body.String(), "Secret") {
+		t.Error("a private repository's README must never leave the server")
+	}
+	notes := body.Repositories[2]
+	if notes["language"] != nil || notes["description"] != "" || notes["url"] != "https://github.com/Thedougler/notes" {
+		t.Errorf("public repository without a language or README: %v", notes)
+	}
+	if _, ok := notes["summary"]; ok {
+		t.Errorf("no README, no summary: %v", notes)
+	}
+	if body.Repositories[0]["summary"] != "Hob is a virtual tabletop." {
+		t.Errorf("summary %v", body.Repositories[0]["summary"])
+	}
+	if len(body.Pinned) != 1 || body.Pinned[0]["name"] != "vscode-server" || body.Pinned[0]["summary"] != "Runs VS Code in a browser." ||
+		body.Pinned[0]["url"] != "https://github.com/Thedougler/vscode-server" {
+		t.Errorf("pinned must list public pins only, with their summary: %v", body.Pinned)
+	}
+
+	get(t, h, "/api/github", nil)
+	clock.Add(59 * 60)
+	get(t, h, "/api/github", nil)
+	if calls.Load() != 1 {
+		t.Errorf("GitHub asked %d times within the hour", calls.Load())
+	}
+	clock.Add(2 * 60)
+	get(t, h, "/api/github", nil)
+	if calls.Load() != 2 {
+		t.Errorf("GitHub asked %d times after an hour, want 2", calls.Load())
+	}
+}
+
+func TestGitHubUpstreamPullRequests(t *testing.T) {
+	var clock atomic.Int64
+	h := newGitHubApp(t, config{}, newFakeGitHub(t, &atomic.Int32{}, &atomic.Bool{}).URL, &clock).siteHandler()
+	rec := get(t, h, "/api/github", nil)
+	var body struct{ Upstream []map[string]any }
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	for _, leaked := range []string{"Own work", "Hob work", "Private client fix", "acme/secret", "one too many"} {
+		if strings.Contains(rec.Body.String(), leaked) {
+			t.Errorf("%q must be dropped: own repositories, private ones and past the sixth are not upstream work", leaked)
+		}
+	}
+	var repos []string
+	for _, p := range body.Upstream {
+		repos = append(repos, p["repo"].(string))
+	}
+	if strings.Join(repos, " ") != "medik8s/self-node-remediation up/b up/c up/d up/e up/f" {
+		t.Fatalf("upstream must be the newest six to other people's public projects: %v", repos)
+	}
+	first := body.Upstream[0]
+	want := map[string]any{"repo": "medik8s/self-node-remediation", "title": "Fence nodes before remediation",
+		"url": "https://github.com/medik8s/self-node-remediation/pull/408", "state": "OPEN",
+		"createdAt": "2026-12-19T08:00:00Z", "mergedAt": nil, "stars": 123.0}
+	if len(first) != len(want) {
+		t.Errorf("fields %v, want %v", first, want)
+	}
+	for k, v := range want {
+		if first[k] != v {
+			t.Errorf("%s: %v, want %v", k, first[k], v)
+		}
+	}
+	if body.Upstream[1]["state"] != "MERGED" || body.Upstream[1]["mergedAt"] != "2026-12-18T05:00:00Z" {
+		t.Errorf("merged pull request: %v", body.Upstream[1])
+	}
+}
+
+func TestGitHubFailureKeepsTheLastAnswer(t *testing.T) {
+	var calls atomic.Int32
+	var failing atomic.Bool
+	var clock atomic.Int64
+	clock.Store(1_800_000_000)
+	h := newGitHubApp(t, config{}, newFakeGitHub(t, &calls, &failing).URL, &clock).siteHandler()
+	if rec := get(t, h, "/api/github", nil); rec.Code != 200 {
+		t.Fatalf("first: %d", rec.Code)
+	}
+	failing.Store(true)
+	clock.Add(2 * 3600)
+	if rec := get(t, h, "/api/github", nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "homelab-ops") || calls.Load() != 2 {
+		t.Fatalf("a failed refresh must keep the last answer: %d, %d calls", rec.Code, calls.Load())
+	}
+}
+
+func TestGitHubUnavailable(t *testing.T) {
+	want := `{"message":"GitHub figures are unavailable right now."}` + "\n"
+	if rec := get(t, newTestApp(t, config{}).siteHandler(), "/api/github", nil); rec.Code != 503 || rec.Body.String() != want {
+		t.Errorf("without a token: %d %s", rec.Code, rec.Body)
+	}
+	var failing atomic.Bool
+	failing.Store(true)
+	var clock atomic.Int64
+	h := newGitHubApp(t, config{}, newFakeGitHub(t, &atomic.Int32{}, &failing).URL, &clock).siteHandler()
+	if rec := get(t, h, "/api/github", nil); rec.Code != 503 || rec.Body.String() != want {
+		t.Errorf("GitHub failing with nothing cached: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestReadmeSummary(t *testing.T) {
+	long := strings.Repeat("word ", 200)
+	cases := []struct{ name, md, want string }{
+		{"skips headings, badges, images, HTML and blanks",
+			"# Title\n\n[![CI](https://ci/badge.svg)](https://ci)\n![logo](logo.png)\n<p align=\"center\">\n<img src=x>\n</p>\n\nFirst line\nsecond line.\n\nSecond paragraph.",
+			"First line second line."},
+		{"links and emphasis become text",
+			"A [tool](https://x.dev) for **bold** and *quiet* and __strong__ and _soft_ work with `code`, keeping snake_case_names.",
+			"A tool for bold and quiet and strong and soft work with code, keeping snake_case_names."},
+		{"setext heading and code are not prose", "Title\n=====\n\n```sh\nmake\n```\n\nThe prose.", "The prose."},
+		{"lists and quotes are not prose", "- one\n- two\n\n> quoted\n\nPlain words.", "Plain words."},
+		{"nothing qualifies", "# Only a heading\n\n![x](y)\n", ""},
+	}
+	for _, c := range cases {
+		if got := readmeSummary(c.md); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	got := readmeSummary(long)
+	if n := utf8.RuneCountInString(got); n > maxSummary || n < maxSummary-10 {
+		t.Errorf("summary of %d characters, want at most %d", n, maxSummary)
+	}
+	if !strings.HasSuffix(got, "word…") {
+		t.Errorf("the cap must fall on a word boundary: %q", got[len(got)-20:])
+	}
+}
+
+// newFakeContext7 answers the Search API with text (status 200), or with status alone, counting the calls.
+func newFakeContext7(t *testing.T, status int, text string, calls *atomic.Int32) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Method != http.MethodGet || r.URL.Path != "/v3/search" || r.URL.Query().Get("query") == "" ||
+			r.Header.Get("Authorization") != "Bearer c7-key" {
+			t.Errorf("unexpected %s %s with %q", r.Method, r.URL, r.Header.Get("Authorization"))
+		}
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, text)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// newDocsApp is a test app with a cluster model, GitHub and Context7, on a clock the test moves.
+func newDocsApp(t *testing.T, context7 string, clock *atomic.Int64, got *atomic.Value) *app {
+	t.Helper()
+	var ghCalls atomic.Int32
+	cfg := config{flagsURL: newFakeFlagd(t).URL, llmURL: newFakeLLM(t, http.StatusOK, got).URL, context7Key: "c7-key"}
+	a := newGitHubApp(t, cfg, newFakeGitHub(t, &ghCalls, &atomic.Bool{}).URL, clock)
+	a.docs.base = context7
+	a.docs.now = func() time.Time { return time.Unix(clock.Load(), 0) }
+	return a
+}
+
+type sentChat struct {
+	Messages []struct{ Role, Content string }
+}
+
+func lastChat(t *testing.T, got *atomic.Value) sentChat {
+	t.Helper()
+	var sent sentChat
+	if err := json.Unmarshal([]byte(got.Load().(string)), &sent); err != nil || len(sent.Messages) != 2 {
+		t.Fatalf("upstream request: %v %+v", err, sent)
+	}
+	return sent
+}
+
+func TestChatAddsRepositoriesAndDocumentation(t *testing.T) {
+	var calls atomic.Int32
+	var clock atomic.Int64
+	clock.Store(1_800_000_000)
+	got := &atomic.Value{}
+	c7 := newFakeContext7(t, http.StatusOK, "Longhorn: recurring backups are set per volume.", &calls)
+	h := newDocsApp(t, c7.URL, &clock, got).siteHandler()
+	if rec := postChat(h, `{"question":"How are backups done?","preview":true}`, "203.0.113.20"); rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	sent := lastChat(t, got)
+	system := sent.Messages[0].Content
+	notes := strings.Index(system, "- Backups: Longhorn backs up every volume.")
+	repos := strings.Index(system, "\nRepositories:\n- hobvtt/hob (TypeScript): A tabletop. Hob is a virtual tabletop.\n")
+	if notes < 0 || repos < notes {
+		t.Errorf("the system prompt must hold the notes, then the repositories: %q", system)
+	}
+	if !strings.Contains(system, "- Thedougler/homelab-ops (Python): Homelab.\n") || !strings.Contains(system, "- Thedougler/notes: \n") {
+		t.Errorf("private and language-less repositories: %q", system)
+	}
+	if strings.Contains(system, "Secret") || strings.Contains(system, "Private client fix") {
+		t.Error("private work reached the prompt")
+	}
+	if !strings.Contains(system, "\n- upstream: medik8s/self-node-remediation pull request \"Fence nodes before remediation\" (OPEN)\n") {
+		t.Errorf("the prompt must list upstream pull requests: %q", system)
+	}
+	user := sent.Messages[1].Content
+	if !strings.Contains(user, "Documentation:\nLonghorn: recurring backups are set per volume.\n") ||
+		!strings.HasSuffix(user, "Question: How are backups done?") {
+		t.Errorf("user message: %q", user)
+	}
+	postChat(h, `{"question":"  how are BACKUPS done ","preview":true}`, "203.0.113.20")
+	if calls.Load() != 1 || !strings.Contains(lastChat(t, got).Messages[1].Content, "Documentation:") {
+		t.Errorf("the same question must reuse the cached documentation: %d calls", calls.Load())
+	}
+}
+
+func TestChatAnswersWithoutDocumentation(t *testing.T) {
+	var clock atomic.Int64
+	clock.Store(1_800_000_000)
+	var calls atomic.Int32
+	got := &atomic.Value{}
+	failing := newDocsApp(t, newFakeContext7(t, http.StatusServiceUnavailable, `{"error":"search_failed"}`, &calls).URL, &clock, got)
+	rec := postChat(failing.siteHandler(), `{"question":"How are backups done?","preview":true}`, "203.0.113.21")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "every volume.") || strings.Contains(lastChat(t, got).Messages[1].Content, "Documentation:") {
+		t.Errorf("Context7 failing: %d %s", rec.Code, rec.Body)
+	}
+
+	var spentCalls atomic.Int32
+	spent := newDocsApp(t, newFakeContext7(t, http.StatusOK, "Docs.", &spentCalls).URL, &clock, got)
+	spent.docs.day, spent.docs.spent = time.Unix(clock.Load(), 0).UTC().Format(time.DateOnly), docsPerDay
+	rec = postChat(spent.siteHandler(), `{"question":"How are backups done?","preview":true}`, "203.0.113.22")
+	if rec.Code != 200 || spentCalls.Load() != 0 || strings.Contains(lastChat(t, got).Messages[1].Content, "Documentation:") {
+		t.Errorf("budget spent: %d, %d calls", rec.Code, spentCalls.Load())
+	}
+}
+
+func TestDocsCacheLastsAWeekWithinADailyBudget(t *testing.T) {
+	var calls atomic.Int32
+	var clock atomic.Int64
+	clock.Store(1_800_000_000)
+	d := newDocSearch("c7-key")
+	d.base = newFakeContext7(t, http.StatusOK, "Docs.", &calls).URL
+	d.now = func() time.Time { return time.Unix(clock.Load(), 0) }
+	ctx := t.Context()
+	day := int64(24 * 3600)
+
+	if text, err := d.lookup(ctx, "How do backups work?"); text != "Docs." || err != nil {
+		t.Fatalf("%q %v", text, err)
+	}
+	clock.Add(6 * day)
+	d.lookup(ctx, "how do  backups work")
+	if calls.Load() != 1 {
+		t.Errorf("a six-day-old answer must be reused: %d calls", calls.Load())
+	}
+	clock.Add(2 * day)
+	d.lookup(ctx, "How do backups work?")
+	if calls.Load() != 2 {
+		t.Errorf("an eight-day-old answer must be fetched again: %d calls", calls.Load())
+	}
+
+	for i := range docsPerDay {
+		d.lookup(ctx, "question "+itoa(i))
+	}
+	if text, _ := d.lookup(ctx, "one too many"); text != "" || calls.Load() != docsPerDay+1 {
+		t.Errorf("the day's budget must cap the misses: %q, %d calls", text, calls.Load())
+	}
+	clock.Add(day)
+	if text, _ := d.lookup(ctx, "one too many"); text != "Docs." {
+		t.Error("a new UTC day must restore the budget")
+	}
+}
+
+func TestDocsCacheIsBounded(t *testing.T) {
+	d := newDocSearch("c7-key")
+	start := time.Unix(1_800_000_000, 0)
+	for i := range docsCacheSize + 1 {
+		d.storeLocked("q"+itoa(i), docEntry{at: start.Add(time.Duration(i) * time.Second), text: "x"})
+	}
+	if len(d.cache) != docsCacheSize {
+		t.Errorf("%d entries, want %d", len(d.cache), docsCacheSize)
+	}
+	if _, ok := d.cache["q0"]; ok {
+		t.Error("the oldest entry must go first")
+	}
+	if _, ok := d.cache["q"+itoa(docsCacheSize)]; !ok {
+		t.Error("the newest entry must be kept")
+	}
+}
+
+func TestDocsEndpoint(t *testing.T) {
+	var calls atomic.Int32
+	var clock atomic.Int64
+	clock.Store(1_800_000_000)
+	long := strings.Repeat("Longhorn backs up volumes.\n", 200)
+	a := newDocsApp(t, newFakeContext7(t, http.StatusOK, long, &calls).URL, &clock, &atomic.Value{})
+	h := a.siteHandler()
+	docsFor := func(h http.Handler, q, ip string) (*httptest.ResponseRecorder, map[string]string) {
+		rec := get(t, h, "/api/docs?"+url.Values{"q": {q}}.Encode(), map[string]string{"Cf-Connecting-Ip": ip})
+		var out map[string]string
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec, out
+	}
+
+	rec, out := docsFor(h, "How are backups done?", "203.0.113.30")
+	if rec.Code != 200 || rec.Header().Get("Cache-Control") != "no-store" || out["source"] != "Context7" ||
+		!strings.HasPrefix(out["docs"], "Longhorn backs up volumes.") || utf8.RuneCountInString(out["docs"]) > maxPageDocs {
+		t.Fatalf("%d %v", rec.Code, out)
+	}
+	if _, again := docsFor(h, "how are backups done", "203.0.113.30"); again["docs"] != out["docs"] || calls.Load() != 1 {
+		t.Errorf("a cached answer must not ask Context7 again: %d calls", calls.Load())
+	}
+
+	unset := newTestApp(t, config{}).siteHandler()
+	if rec, out := docsFor(unset, "How are backups done?", "203.0.113.31"); rec.Code != 200 || out["docs"] != "" || out["source"] != "" {
+		t.Errorf("without a key: %d %v", rec.Code, out)
+	}
+
+	for _, q := range []string{"   ", strings.Repeat("a", 301)} {
+		if rec, out := docsFor(h, q, "203.0.113.32"); rec.Code != 400 || out["message"] != "Ask a question of up to 300 characters." {
+			t.Errorf("%.20q: %d %v", q, rec.Code, out)
+		}
+	}
+	for i := range 20 {
+		if rec, _ := docsFor(h, "How are backups done?", "203.0.113.33"); rec.Code != 200 {
+			t.Fatalf("question %d: %d", i+1, rec.Code)
+		}
+	}
+	if rec, out := docsFor(h, "How are backups done?", "203.0.113.33"); rec.Code != 429 || out["message"] == "" {
+		t.Errorf("twenty-first question in ten minutes: %d %v", rec.Code, out)
 	}
 }

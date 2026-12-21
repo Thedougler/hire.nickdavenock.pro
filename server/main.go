@@ -1,11 +1,13 @@
 // Command portfolio serves hire.nickdavenock.pro: the Astro build embedded in the binary, plus a small API for the
-// live request trace, the public cluster figures, real-user metrics and the contact form.
+// live request trace, the public cluster figures, Nick's GitHub figures, the cluster's language model, real-user
+// metrics and the contact form.
 //
 // Two listeners: the site on -addr (what the gateway and tunnel reach) and -admin for /healthz and /metrics (what
 // Prometheus and the kubelet reach), so metrics never face the internet.
 package main
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"errors"
@@ -28,6 +30,10 @@ type config struct {
 	addr, admin       string
 	alertmanagerURL   string
 	prometheusURL     string
+	flagsURL          string
+	llmURL            string
+	githubToken       string
+	context7Key       string
 	podName, nodeName string
 }
 
@@ -38,7 +44,14 @@ func main() {
 	flag.StringVar(&cfg.admin, "admin", ":9090", "health and metrics listener")
 	flag.StringVar(&cfg.alertmanagerURL, "alertmanager", os.Getenv("ALERTMANAGER_URL"), "Alertmanager base URL for contact messages; empty disables the form")
 	flag.StringVar(&cfg.prometheusURL, "prometheus", os.Getenv("PROMETHEUS_URL"), "Prometheus base URL for the public figures; empty disables them")
+	flag.StringVar(&cfg.flagsURL, "flags", os.Getenv("FLAGS_URL"), "flagd's OFREP base URL for feature flags; empty turns every flag off")
+	flag.StringVar(&cfg.llmURL, "llm", os.Getenv("LLM_URL"), "OpenAI-compatible base URL of the cluster's language model; empty means none")
+	// The secrets default to empty, not their variables, so -help never prints them.
+	flag.StringVar(&cfg.githubToken, "github", "", "GitHub token for the repositories and contribution figures (default $GITHUB_TOKEN); empty disables /api/github")
+	flag.StringVar(&cfg.context7Key, "context7", "", "Context7 API key for documentation in the cluster model's answers (default $CONTEXT7_API_KEY); empty means none")
 	flag.Parse()
+	cfg.githubToken = cmp.Or(cfg.githubToken, os.Getenv("GITHUB_TOKEN"))
+	cfg.context7Key = cmp.Or(cfg.context7Key, os.Getenv("CONTEXT7_API_KEY"))
 	cfg.podName = envOr("POD_NAME", hostname())
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
