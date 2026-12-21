@@ -20,6 +20,21 @@ async function open(page: Page) {
   return errors;
 }
 
+// Waits for the page to come to rest: the trace lit up and every finite, time-driven animation and transition ended.
+// The hops fade in one by one after the trace arrives, and axe reads a half-faded hop as low contrast. The header's
+// scroll-driven edge never finishes, so only animations on the document's clock count.
+async function settled(page: Page) {
+  await expect(page.locator("[data-trace]")).toHaveAttribute("data-state", "live");
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished),
+    ).then(() => undefined),
+  );
+}
+
 test("the page loads with no errors and names Nick", async ({ page }) => {
   const errors = await open(page);
   await expect(page).toHaveTitle(/Nick Davenock/);
@@ -41,6 +56,7 @@ test("no serious accessibility problems", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
   await page.waitForLoadState("networkidle");
+  await settled(page);
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
 });
