@@ -1,6 +1,6 @@
 # Pinned tools for local work and CI (the self-hosted runners carry mise). Node matches the runner image's own.
 [tools]
-node = "24.22.3"
+node = "24.24.0"
 go = "1.27.5"
 
 [tasks.dev]
