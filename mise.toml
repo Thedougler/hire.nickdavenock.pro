@@ -35,11 +35,14 @@ deps --dry-run >/dev/null 2>&1 || deps
 '''
 
 [tasks."setup:project"]
-description = "Install Playwright's Chromium, unless CHROMIUM_PATH names another, and start it once"
+description = "Install Playwright's Chromium, unless CHROMIUM_PATH names another, and start each of its two builds once"
 depends = ["setup:deps", "setup:system"]
 run = '''
 [ -n "${CHROMIUM_PATH:-}" ] || npx playwright install chromium
-node -e 'require("playwright").chromium.launch({ channel: "chromium", executablePath: process.env.CHROMIUM_PATH }).then((b) => b.close())'
+# The headless shell, which ci:e2e uses, and the full browser.
+for channel in "" chromium; do
+  CHANNEL=$channel node -e 'require("playwright").chromium.launch({ channel: process.env.CHANNEL || undefined, executablePath: process.env.CHROMIUM_PATH }).then((b) => b.close())'
+done
 '''
 
 # The page names the commit it was built from (src/data/build.ts). A commit that changes none of the sources builds nothing,
