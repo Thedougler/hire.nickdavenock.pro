@@ -6,15 +6,12 @@
 # `depends`: it runs once, and only when a check needs it. `outputs = []` makes a check run every time you call it.
 # The runner has 2 cores, so the heavy checks take turns: Go, then the browser tests, then Lighthouse on its own,
 # because it measures blocking time.
-min_version = "2026.12.14"
+#
+# The tasks every project shares (`setup`, `ci`, and the workflow, shell and Markdown lint) are in .config/mise/conf.d/template.toml.
 
 [tools]
 node = "24.24.0"
 go = "1.27.5"
-
-[tasks.ci]
-description = "Every check CI runs"
-depends = ["ci:*"]
 
 [tasks.dev]
 description = "Run the site with hot reload"

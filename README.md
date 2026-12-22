@@ -30,8 +30,7 @@ served from his homelab's Kubernetes cluster.
 ## Develop
 
 ```sh
-mise install          # node and go, pinned in mise.toml
-mise run install      # the npm packages
+mise run setup        # node, go, the packages and agent skills
 mise run dev          # the site with hot reload (the /api routes need the Go server)
 mise run build        # site + server/portfolio
 ./server/portfolio    # http://localhost:8080
