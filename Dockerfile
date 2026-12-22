@@ -7,7 +7,7 @@
 #   final  a scratch image holding one static binary, run as a non-root user.
 #   smoke  runs the binary's own -smoke check inside the final image.
 
-FROM docker.io/library/node:24.22.3-bookworm-slim AS web
+FROM docker.io/library/node:24.24.0-bookworm-slim AS web
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
