@@ -3,8 +3,8 @@
 // - semantic: cosine similarity between embeddings from the in-browser model, when it is loaded.
 // Nothing here is a hand-written fact. Passages are built from what is queried when the page loads (the cluster's
 // live figures, my GitHub account) and from the page's own copy (site.ts); the sentences are fixed templates filled
-// with those values, so an answer is always the data, word for word. A question without a matching passage never
-// reaches a language model.
+// with those values, so an answer is always the data, word for word. A question about a figure that didn't arrive says
+// so, and is never answered with a figure about something else (lookupSource).
 import { about, capabilities, deliveryPath, requestPath } from "../../data/site";
 import type { GitHubFacts } from "../github";
 import { has as present, percent, type LiveFigures } from "../live";
@@ -13,8 +13,9 @@ export type Passage = { id: string; topic: string; text: string; keywords?: stri
 export type Hit = { passage: Passage; score: number };
 export type Answer = { best: Hit | null; related: Hit[]; mode: "keyword" | "semantic" };
 
+// How many, how much and how often ask for a figure without saying which, so they are no more a topic than "the" is.
 const STOP = new Set(
-  "a an and are as at be by can do does for from has have how i in is it its me my of on or so that the this to was what when where which who why will with you your about does did".split(" "),
+  "a an and are as at be by can do does for from has have how i in is it its me my of on or so that the this to was what when where which who why will with you your about does did many much often".split(" "),
 );
 
 export function tokenize(text: string): string[] {
@@ -100,35 +101,79 @@ export function answerFrom(hits: Hit[], mode: Answer["mode"]): Answer {
   return { best: good[0], related: good.slice(1, 3).filter((h) => h.score >= floor), mode };
 }
 
+// Which feed a figure comes from: the cluster (/api/live) or my GitHub account (/api/github).
+export type Source = "live" | "github";
+
+// What each fact is about, and the words that ask for it. They are kept apart from the figures so that a question about
+// a figure that didn't arrive is still recognised. A passage takes only the words its own figures answer; words too
+// vague to say which feed a question belongs to ("now", "busy") are added where the passage is built.
+const TOPICS = {
+  "live-machines": { source: "live", topic: "Machines", keywords: ["machines", "nodes", "online"] },
+  "live-pods": { source: "live", topic: "Workloads", keywords: ["pods", "containers", "running", "workloads"] },
+  "live-usage": { source: "live", topic: "Capacity", keywords: ["cpu", "memory", "ram", "load", "usage"] },
+  "live-health": { source: "live", topic: "Reliability", keywords: ["uptime", "availability", "sla", "health", "reliability", "checks", "latency", "response", "performance"] },
+  "live-automation": { source: "live", topic: "Deploys and CI", keywords: ["deploys", "deployments", "deploy", "ship", "ci", "jobs", "builds", "backups"] },
+  "live-prs": { source: "live", topic: "Delivery", keywords: ["pull requests", "prs", "merged", "changes", "delivery", "velocity"] },
+  "live-power": { source: "live", topic: "Power", keywords: ["power", "watts", "energy", "electricity"] },
+  "live-security": { source: "live", topic: "Security", keywords: ["attacks", "hackers", "blocked", "security", "crowdsec"] },
+  "github-activity": { source: "github", topic: "On GitHub, last year", keywords: ["github", "commits", "activity", "contributions", "productive", "output", "pull requests"] },
+  "github-languages": { source: "github", topic: "Languages", keywords: ["languages", "language", "write", "code", "programming", "stack"] },
+  "github-recent": { source: "github", topic: "Lately", keywords: ["working on", "lately", "recent", "recently", "projects"] },
+} satisfies Record<string, { source: Source; topic: string; keywords: string[] }>;
+type TopicId = keyof typeof TOPICS;
+
+// A topic's passage. `absent` are the topic's words whose figure is missing, so a question about backups never lands on
+// a sentence without them.
+function fact(id: TopicId, text: string, { vague = [], absent = [] }: { vague?: string[]; absent?: string[] } = {}): Passage {
+  const { topic, keywords } = TOPICS[id];
+  return { id, topic, text, keywords: [...keywords.filter((k) => !absent.includes(k)), ...vague] };
+}
+
 // Live figures from the public showcase metrics, turned into passages the search can return.
 const pct = (r: number) => percent(r, 1);
 
 export function livePassages(f: LiveFigures): Passage[] {
   const out: Passage[] = [];
   const has = (k: Parameters<typeof present>[1]) => present(f, k);
+  const without = (k: Parameters<typeof present>[1], words: string[]) => (has(k) ? [] : words);
   if (has("machines_online") && has("machines_expected"))
-    out.push({ id: "live-machines", topic: "Machines", text: `Right now ${f.machines_online} of ${f.machines_expected} machines are online.`, keywords: ["live", "now", "machines", "nodes", "online", "up"] });
+    out.push(fact("live-machines", `Right now ${f.machines_online} of ${f.machines_expected} machines are online.`, { vague: ["now", "up"] }));
   if (has("pods_running") || has("workloads")) {
     const bits = [has("pods_running") ? `${f.pods_running} pods are running` : "", has("workloads") ? `across ${f.workloads} workloads` : ""].filter(Boolean).join(" ");
-    out.push({ id: "live-pods", topic: "Workloads", text: `Right now ${bits}.`, keywords: ["live", "now", "pods", "containers", "workloads", "how many", "running"] });
+    out.push(fact("live-pods", `Right now ${bits}.`, {
+      vague: ["now"],
+      absent: [...without("pods_running", ["pods", "containers", "running"]), ...without("workloads", ["workloads"])],
+    }));
   }
   if (has("cpu_used_ratio") || has("memory_used_ratio"))
-    out.push({ id: "live-usage", topic: "Capacity", text: `Right now the cluster is using ${[has("cpu_used_ratio") ? `${pct(f.cpu_used_ratio!)} of its CPU` : "", has("memory_used_ratio") ? `${pct(f.memory_used_ratio!)} of its memory` : ""].filter(Boolean).join(" and ")}.`, keywords: ["live", "now", "cpu", "memory", "ram", "load", "usage", "busy"] });
+    out.push(fact("live-usage", `Right now the cluster is using ${[has("cpu_used_ratio") ? `${pct(f.cpu_used_ratio!)} of its CPU` : "", has("memory_used_ratio") ? `${pct(f.memory_used_ratio!)} of its memory` : ""].filter(Boolean).join(" and ")}.`, {
+      vague: ["now", "busy"],
+      absent: [...without("cpu_used_ratio", ["cpu"]), ...without("memory_used_ratio", ["memory", "ram"])],
+    }));
   if (has("checks_passing_ratio") || has("uptime_7d_ratio") || has("check_response_seconds"))
-    out.push({ id: "live-health", topic: "Reliability", text: [
+    out.push(fact("live-health", [
       has("uptime_7d_ratio") ? `Over the last 7 days, ${percent(f.uptime_7d_ratio!)} of service checks passed.` : "",
       has("checks_passing_ratio") ? `Right now ${pct(f.checks_passing_ratio!)} are passing.` : "",
       has("check_response_seconds") ? `Services answer the checks in ${Math.round(f.check_response_seconds! * 1000)} ms on average.` : "",
-    ].filter(Boolean).join(" "), keywords: ["live", "uptime", "availability", "health", "reliability", "sla", "checks", "latency", "response", "performance"] });
+    ].filter(Boolean).join(" "), {
+      absent: [...without("uptime_7d_ratio", ["uptime", "availability", "sla"]), ...without("check_response_seconds", ["latency", "response", "performance"])],
+    }));
   if (has("deploys_day") || has("ci_jobs_day") || has("backups_day"))
-    // Keywords only for the figures present, so a question about backups never lands on a sentence without them.
-    out.push({ id: "live-automation", topic: "Deploys and CI", text: `In the last day the automation ran ${[has("deploys_day") ? `${f.deploys_day} deploys` : "", has("ci_jobs_day") ? `${f.ci_jobs_day} CI jobs` : "", has("backups_day") ? `${f.backups_day} backups` : ""].filter(Boolean).join(", ")}.`, keywords: ["live", "today", "automation", ...(has("deploys_day") ? ["deploys", "deployments", "deploy", "often", "ship"] : []), ...(has("ci_jobs_day") ? ["ci", "jobs", "builds"] : []), ...(has("backups_day") ? ["backups"] : [])] });
+    out.push(fact("live-automation", `In the last day the automation ran ${[has("deploys_day") ? `${f.deploys_day} deploys` : "", has("ci_jobs_day") ? `${f.ci_jobs_day} CI jobs` : "", has("backups_day") ? `${f.backups_day} backups` : ""].filter(Boolean).join(", ")}.`, {
+      vague: ["today", "automation"],
+      absent: [
+        ...without("deploys_day", ["deploys", "deployments", "deploy", "ship"]),
+        ...without("ci_jobs_day", ["ci", "jobs", "builds"]),
+        ...without("backups_day", ["backups"]),
+      ],
+    }));
   if (has("pull_requests_merged"))
-    out.push({ id: "live-prs", topic: "Delivery", text: `The homelab's repository has merged ${f.pull_requests_merged} pull requests since it began, each through CI and the merge gate.`, keywords: ["live", "pull requests", "prs", "merged", "changes", "delivery", "velocity"] });
-  if (has("power_watts"))
-    out.push({ id: "live-power", topic: "Power", text: `Right now the homelab draws about ${Math.round(f.power_watts!)} watts.`, keywords: ["live", "power", "watts", "energy", "electricity"] });
+    out.push(fact("live-prs", `The homelab's repository has merged ${f.pull_requests_merged} pull requests since it began, each through CI and the merge gate.`));
+  if (has("power_watts")) out.push(fact("live-power", `Right now the homelab draws about ${Math.round(f.power_watts!)} watts.`));
   if (has("requests_blocked_1h") || has("attacks_1h"))
-    out.push({ id: "live-security", topic: "Security", text: `In the last hour ${[has("attacks_1h") ? `${f.attacks_1h} attacks were detected` : "", has("requests_blocked_1h") ? `${f.requests_blocked_1h} requests were blocked` : ""].filter(Boolean).join(" and ")} at the edge of the public services.`, keywords: ["live", "attacks", "blocked", "security", "crowdsec", "hackers"] });
+    out.push(fact("live-security", `In the last hour ${[has("attacks_1h") ? `${f.attacks_1h} attacks were detected` : "", has("requests_blocked_1h") ? `${f.requests_blocked_1h} requests were blocked` : ""].filter(Boolean).join(" and ")} at the edge of the public services.`, {
+      absent: [...without("attacks_1h", ["attacks", "hackers"]), ...without("requests_blocked_1h", ["blocked"])],
+    }));
   return out;
 }
 
@@ -136,20 +181,21 @@ const count = new Intl.NumberFormat("en-GB");
 const list = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
 // My GitHub account, turned into passages: the last year's activity, the languages of my active repositories, what
-// I'm working on, and each repository's own description (and, for public ones, its README's first paragraph).
+// I'm working on, and each repository's own description (and, for public ones, its README's first paragraph). A year
+// of zero contributions is an answer; an empty payload has none.
 export function githubPassages(g: GitHubFacts): Passage[] {
   const out: Passage[] = [];
   const c = g.contributions;
-  if (c.total > 0)
-    out.push({ id: "github-activity", topic: "On GitHub, last year", text: `In the last year on GitHub I made ${count.format(c.commits)} commits, ${count.format(c.pullRequests)} pull requests and ${count.format(c.issues)} issues.`, keywords: ["github", "commits", "activity", "contributions", "productive", "output", "how much", "pull requests", "work"] });
+  const repositories = g.repositories ?? [];
+  if (Number.isFinite(c?.total))
+    out.push(fact("github-activity", `In the last year on GitHub I made ${count.format(c.commits)} commits, ${count.format(c.pullRequests)} pull requests and ${count.format(c.issues)} issues.`, { vague: ["work"] }));
   const byLanguage = new Map<string, number>();
-  for (const r of g.repositories) if (r.language) byLanguage.set(r.language, (byLanguage.get(r.language) ?? 0) + 1);
+  for (const r of repositories) if (r.language) byLanguage.set(r.language, (byLanguage.get(r.language) ?? 0) + 1);
   if (byLanguage.size)
-    out.push({ id: "github-languages", topic: "Languages", text: `My ${g.repositories.length} active repositories are written mostly in ${list([...byLanguage].sort((a, b) => b[1] - a[1]).map(([lang, n]) => `${lang} (${n})`))}.`, keywords: ["languages", "language", "write", "code", "programming", "stack", ...[...byLanguage.keys()].map((l) => l.toLowerCase())] });
-  const recent = g.repositories.slice(0, 3).map((r) => r.name);
-  if (recent.length)
-    out.push({ id: "github-recent", topic: "Lately", text: `Most recently I've pushed to ${list(recent)}.`, keywords: ["working on", "lately", "recent", "recently", "current", "currently", "now", "projects", "busy"] });
-  for (const r of g.repositories) {
+    out.push(fact("github-languages", `My ${repositories.length} active repositories are written mostly in ${list([...byLanguage].sort((a, b) => b[1] - a[1]).map(([lang, n]) => `${lang} (${n})`))}.`, { vague: [...byLanguage.keys()].map((l) => l.toLowerCase()) }));
+  const recent = repositories.slice(0, 3).map((r) => r.name);
+  if (recent.length) out.push(fact("github-recent", `Most recently I've pushed to ${list(recent)}.`, { vague: ["current", "currently", "now", "busy"] }));
+  for (const r of repositories) {
     const text = [r.description, r.summary].filter(Boolean).join(" ");
     if (!text) continue;
     out.push({ id: `repo-${r.owner}-${r.name}`.toLowerCase(), topic: r.name, text, keywords: [r.name, ...r.name.split("-"), ...(r.language ? [r.language.toLowerCase()] : [])] });
@@ -167,4 +213,80 @@ export function pagePassages(): Passage[] {
     { id: "page-request", topic: "How a request reaches this site", text: requestPath.map((h) => `${h.name}: ${h.body}`).join(" ") },
     { id: "page-delivery", topic: "How a change ships", text: deliveryPath.map((s) => `${s.name}: ${s.body}`).join(" ") },
   ];
+}
+
+// The example questions on the page (Ask.astro), each bound to the one fact that answers it and the feed it comes from.
+// Asked by its button or typed, an example is answered by that fact or not at all.
+export const EXAMPLES: { question: string; fact: TopicId; source: Source }[] = [
+  { question: "How many pods are running right now?", fact: "live-pods", source: "live" },
+  { question: "What's the uptime this week?", fact: "live-health", source: "live" },
+  { question: "How often do you deploy?", fact: "live-automation", source: "live" },
+  { question: "How much do you commit?", fact: "github-activity", source: "github" },
+  { question: "What languages do you write?", fact: "github-languages", source: "github" },
+];
+
+export type SourceState = { status: "loading" } | { status: "unavailable" } | { status: "ready"; passages: Passage[] };
+export type SourceStates = Record<Source, SourceState>;
+
+// A feed that failed (null) or came back with nothing to say is unavailable. Zeros are figures, so they are ready.
+export function sourceState(passages: Passage[] | null): SourceState {
+  return passages?.length ? { status: "ready", passages } : { status: "unavailable" };
+}
+
+// What a question asks for: a fact; a figure whose feed is still loading or doesn't have it; or, for a how or why
+// question about such a figure, an explanation, which no figure gives.
+export type Lookup =
+  | { kind: "fact"; passage: Passage }
+  | { kind: "loading"; source: Source }
+  | { kind: "unavailable"; source: Source }
+  | { kind: "explanation" };
+
+// Stands in the rankings for the figures a topic is missing, so that a question about them finds the gap rather than
+// the nearest other figure. It is never shown.
+export type Gap = Passage & { source: Source };
+const isGap = (p: Passage): p is Gap => "source" in p;
+
+export function gapsIn(states: SourceStates): Gap[] {
+  return Object.entries(TOPICS).flatMap(([id, { source, keywords }]) => {
+    const state = states[source];
+    const found = state.status === "ready" ? state.passages.find((p) => p.id === id) : undefined;
+    const missing = found ? keywords.filter((k) => !found.keywords?.includes(k)) : keywords;
+    return missing.length ? [{ id: `missing-${id}`, topic: "", text: "", keywords: missing, source }] : [];
+  });
+}
+
+// "How are backups done?" asks for an explanation; "How many backups ran?" asks for a figure.
+export const wantsExplanation = (question: string): boolean =>
+  /^\s*(why|how\s+(is|are|was|were|do|does|did|can|could|would|should|have|has|to))\b/i.test(question);
+
+// What the best-ranked passage means for the question: itself, or what its gap says about the feed.
+export function resolveMatch(question: string, best: Passage, states: SourceStates): Lookup {
+  if (!isGap(best)) return { kind: "fact", passage: best };
+  if (states[best.source].status === "loading") return { kind: "loading", source: best.source };
+  return wantsExplanation(question) ? { kind: "explanation" } : { kind: "unavailable", source: best.source };
+}
+
+const plain = (question: string) => question.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").trim().replace(/\s+/g, " ");
+
+// Routes a question by its words, before any ranking by meaning: an example to its own fact, any other to the best
+// match among the facts, the gaps and `copy` (the page's copy, for the language models). Null means that nothing here
+// covers it. While a feed is loading that can't be known yet, so the question waits for it.
+export function lookupSource(question: string, states: SourceStates, copy: Passage[] = []): Lookup | null {
+  const gaps = gapsIn(states);
+  const example = EXAMPLES.find((e) => plain(e.question) === plain(question));
+  if (example) {
+    const state = states[example.source];
+    if (state.status === "loading") return { kind: "loading", source: example.source };
+    const passage = state.status === "ready" ? state.passages.find((p) => p.id === example.fact) : undefined;
+    // The passage may be there without the figure asked for: "140 CI jobs" doesn't answer how often I deploy.
+    const gap = gaps.find((g) => g.id === `missing-${example.fact}`);
+    const words = new Set(tokenize(question));
+    const lacking = gap?.keywords?.some((k) => tokenize(k).some((t) => words.has(t)));
+    return passage && !lacking ? { kind: "fact", passage } : { kind: "unavailable", source: example.source };
+  }
+  const facts = Object.values(states).flatMap((s) => (s.status === "ready" ? s.passages : []));
+  const { best } = answerFrom(new KeywordIndex([...facts, ...copy, ...gaps]).search(question), "keyword");
+  if (best) return resolveMatch(question, best.passage, states);
+  const loading = (Object.keys(states) as Source[]).find((s) => states[s].status === "loading");
+  return loading ? { kind: "loading", source: loading } : null;
 }

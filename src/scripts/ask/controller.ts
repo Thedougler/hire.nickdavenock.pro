@@ -1,6 +1,7 @@
-// Wires the AI section. Every question is matched to a passage first: by keyword, whose curated words are precise for
+// Wires the AI section. Every question is routed first (lookupSource): by keyword, whose curated words are precise for
 // short figure sentences, and, when no keyword matches, by meaning once the embedding model has loaded by itself
-// (about a screen before the section). The radio headings choose what happens next:
+// (about a screen before the section). A question whose figure is still loading waits for it, and one whose figure
+// didn't arrive says so, whichever heading is chosen. The radio headings choose what happens next:
 // - lookup ("When not to generate"): objective data only, the live figures and my GitHub account, word for word. A
 //   how or why question has no figure to answer it, and is handed to a language model when one is available;
 // - browser: a language model on the visitor's GPU writes the answer from the passages search found, the page's copy
@@ -10,7 +11,11 @@
 import { fetchLive } from "../live";
 import { fetchGitHub } from "../github";
 import { fetchFlags, previewOn } from "../flags";
-import { KeywordIndex, answerFrom, githubPassages, livePassages, pagePassages, semanticRank, type Answer, type Hit, type Passage } from "./search";
+import { person } from "../../data/site";
+import {
+  EXAMPLES, KeywordIndex, answerFrom, gapsIn, githubPassages, livePassages, lookupSource, pagePassages, resolveMatch, semanticRank,
+  sourceState, wantsExplanation, type Answer, type Passage, type Source, type SourceStates,
+} from "./search";
 import { GENERATOR } from "./prompt";
 import { askCluster } from "./cluster";
 import { fetchDocs } from "./docs";
@@ -22,7 +27,7 @@ type EmbedMessage =
   | Progress
   | { type: "ready"; backend: string }
   | { type: "vectors"; id: number; vectors: number[][] }
-  | { type: "error"; message: string };
+  | { type: "error"; id?: number; message: string }; // with an id, one request failed; without, the model didn't load
 type GenerateMessage =
   | Progress
   | { type: "warming" }
@@ -63,7 +68,7 @@ type Next = string | { label: string; run: () => void };
 
 // Shows a looked-up answer. Without one, says so and what to do next: a sentence, or a button that hands the question
 // to a language model when one is available here.
-export function render(target: HTMLElement, answer: Answer, question: string, next: Next = "Try uptime, deploys, pods running, or my GitHub activity."): void {
+export function render(target: HTMLElement, answer: Answer, question: string, next: Next): void {
   target.replaceChildren();
   if (!answer.best) {
     const none = el("p", "none", `No figure answers "${question}". `);
@@ -82,6 +87,23 @@ export function render(target: HTMLElement, answer: Answer, question: string, ne
   box.append(el("p", "answer-topic", answer.best.passage.topic), el("p", "answer-text", answer.best.passage.text));
   target.append(box);
   if (answer.related.length) target.append(notesList(answer.related.map((h) => h.passage)));
+}
+
+// What to say about a figure that isn't here, and where the visitor can see it instead.
+const FEEDS: Record<Source, { loading: string; unavailable: string; link: string; href: string }> = {
+  live: { loading: "Still loading my homelab's figures…", unavailable: "I can't get that from my homelab right now.", link: "See my public dashboard", href: person.showcase },
+  github: { loading: "Still loading my GitHub activity…", unavailable: "I can't get that from GitHub right now.", link: "See my GitHub profile", href: person.github },
+};
+
+function renderMissing(target: HTMLElement, kind: "loading" | "unavailable", source: Source): void {
+  const feed = FEEDS[source];
+  const line = el("p", "none", feed[kind]);
+  if (kind === "unavailable") {
+    const link = el("a", "", feed.link);
+    link.href = feed.href;
+    line.append(" ", link);
+  }
+  target.replaceChildren(line);
 }
 
 type Writing = { box: HTMLElement; text: HTMLElement; meta: HTMLElement };
@@ -161,65 +183,118 @@ export function initAsk(root: HTMLElement): void {
   const mode = (): Mode => (modes.querySelector<HTMLInputElement>("input:checked")?.value as Mode) ?? "lookup";
 
   // The lookup answers from facts only; the language models may also use the page's copy.
+  const states: SourceStates = { live: { status: "loading" }, github: { status: "loading" } };
+  const copy = pagePassages();
   let facts: Passage[] = [];
-  let corpus: Passage[] = pagePassages();
+  let corpus: Passage[] = copy;
   let index = new KeywordIndex(corpus);
-  const isFact = (p: Passage) => facts.includes(p);
   let embedder: Worker | null = null;
-  let vectors: Map<string, number[]> | null = null;
+  const vectors = new Map<string, number[]>();
+  let embedding = false; // passages are being embedded
+  let semantic = false; // they have been, so questions can be ranked by meaning
   let generator: Worker | null = null;
   let generatorReady = false;
   let nextId = 1;
   let current = 0;
+  let waiting: string | null = null; // the latest question, while a feed or the embedding model may still answer it
   let writing: (Writing & { id: number; fallback: Answer; question: string }) | null = null;
-  const pending = new Map<number, (v: number[][]) => void>();
+  const pending = new Map<number, (v: number[][] | null) => void>();
 
-  function addFacts(found: Passage[]) {
-    if (!found.length) return;
-    facts = [...facts, ...found];
-    corpus = [...facts, ...pagePassages()];
-    index = new KeywordIndex(corpus);
-    if (vectors) void embedPassages(found);
+  // Only the examples whose figure is here are offered; one whose feed doesn't have it leaves the page.
+  const examples = root.querySelector<HTMLElement>("[data-examples]")!;
+  function offerExamples() {
+    examples.querySelectorAll<HTMLButtonElement>("[data-suggest]").forEach((chip) => {
+      const found = lookupSource(chip.textContent ?? "", states);
+      if (found?.kind === "fact") chip.parentElement!.hidden = false;
+      else if (found?.kind === "unavailable") chip.parentElement!.remove();
+    });
+    examples.hidden = !examples.querySelector("li:not([hidden])");
   }
-  void fetchLive().then((figures) => addFacts(figures ? livePassages(figures) : []));
-  void fetchGitHub().then((github) => addFacts(github ? githubPassages(github) : []));
 
-  function embed(texts: string[]): Promise<number[][]> {
-    const { promise, resolve } = Promise.withResolvers<number[][]>();
+  function settleFeed(source: Source, passages: Passage[] | null) {
+    states[source] = sourceState(passages);
+    facts = Object.values(states).flatMap((s) => (s.status === "ready" ? s.passages : []));
+    corpus = [...facts, ...copy];
+    index = new KeywordIndex(corpus);
+    offerExamples();
+    if (semantic) void embedPassages();
+    if (waiting) void ask(waiting);
+  }
+  void fetchLive().then((figures) => settleFeed("live", figures && livePassages(figures)));
+  void fetchGitHub().then((github) => settleFeed("github", github && githubPassages(github)));
+
+  // Null when the model couldn't: the caller carries on with keywords.
+  function embed(texts: string[]): Promise<number[][] | null> {
+    if (!embedder) return Promise.resolve(null);
+    const { promise, resolve } = Promise.withResolvers<number[][] | null>();
     const id = nextId++;
     pending.set(id, resolve);
-    embedder!.postMessage({ type: "embed", id, texts });
+    embedder.postMessage({ type: "embed", id, texts });
     return promise;
   }
 
-  async function embedPassages(list: Passage[]) {
-    const out = await embed(list.map((p) => `${p.topic}. ${p.text}`));
-    vectors ??= new Map();
-    list.forEach((p, i) => vectors!.set(p.id, out[i]));
+  // Embeds what has no vector yet, until nothing is left: a feed may settle while an earlier batch is being embedded.
+  // A gap is embedded by its keywords, once its feed has settled and what it lacks is known.
+  async function embedPassages() {
+    if (embedding) return;
+    embedding = true;
+    for (;;) {
+      const gaps = gapsIn(states).filter((g) => states[g.source].status !== "loading");
+      const list = [...corpus, ...gaps].filter((p) => !vectors.has(p.id));
+      if (!list.length) break;
+      const out = await embed(list.map((p) => (p.text ? `${p.topic}. ${p.text}` : p.keywords!.join(", "))));
+      if (!out) break;
+      list.forEach((p, i) => vectors.set(p.id, out[i]));
+    }
+    embedding = false;
+  }
+
+  // What to try instead: an example that is on offer.
+  function tryExample(): string {
+    const example = EXAMPLES.find((e) => lookupSource(e.question, states)?.kind === "fact");
+    return example ? `Try "${example.question}"` : "";
   }
 
   async function ask(question: string) {
     const q = question.trim();
     if (!q) return;
     const ticket = ++current;
+    waiting = null;
+    writing = null;
     clusterCall?.abort();
     clusterCall = null;
     const how = mode();
-    const eligible = (hits: Hit[]) => (how === "lookup" ? hits.filter((h) => isFact(h.passage)) : hits);
-    let answer = answerFrom(eligible(index.search(q)), "keyword");
-    if (!answer.best && vectors && embedder) {
-      const semantic = semanticRank((await embed([q]))[0], vectors, corpus);
+    const pool = how === "lookup" ? facts : corpus;
+    let found = lookupSource(q, states, how === "lookup" ? [] : copy);
+    let answer = answerFrom([], "keyword");
+    if (how !== "lookup" || found?.kind === "fact")
+      answer = answerFrom(index.search(q).filter((h) => pool.includes(h.passage)), "keyword");
+    if (found?.kind === "fact") {
+      const { passage } = found;
+      answer = { ...answer, best: { passage, score: answer.best?.score ?? 0 }, related: answer.related.filter((h) => h.passage !== passage) };
+    } else if (!found && !answer.best && semantic) {
+      const vector = (await embed([q]))?.[0];
       if (ticket !== current) return; // a newer question arrived while this one was being embedded
-      answer = answerFrom(eligible(semantic), "semantic");
+      if (vector) {
+        const hits = semanticRank(vector, vectors, [...pool, ...gapsIn(states)]);
+        const { best } = answerFrom(hits, "semantic");
+        if (best) found = resolveMatch(q, best.passage, states);
+        // A gap has nothing to show, and the lookup has no figure for a question that wants an explanation.
+        if (found?.kind === "fact" || how !== "lookup") answer = answerFrom(hits.filter((h) => pool.includes(h.passage)), "semantic");
+      }
+    }
+    if (found?.kind === "loading" || found?.kind === "unavailable") {
+      if (found.kind === "loading") waiting = q;
+      renderMissing(result, found.kind, found.source);
+      return;
     }
     if (how === "lookup") {
-      writing = null;
-      render(result, answer, q, handOff(q));
+      if (!found && !semantic) waiting = q;
+      render(result, answer, q, (wantsExplanation(q) && handOff(q)) || tryExample());
       return;
     }
     if (how === "browser") {
       if (!generatorReady) {
-        writing = null;
         render(result, answer, q, "Run the model above and it will answer this.");
         return;
       }
@@ -229,7 +304,6 @@ export function initAsk(root: HTMLElement): void {
       if (ticket !== current) return;
       const notes = docs ? [...found, { id: "docs", topic: "Documentation from Context7", text: docs }] : found;
       if (!notes.length) {
-        writing = null;
         render(result, answer, q, "Nothing I can find covers that, so the model won't guess.");
         return;
       }
@@ -239,7 +313,6 @@ export function initAsk(root: HTMLElement): void {
     }
     // The cluster's model gets its own context on the server: the page's copy, my repositories, the live figures and
     // Context7's documentation.
-    writing = null;
     const call = new AbortController();
     clusterCall = call;
     const out = renderWriting(result, `${clusterModel} is writing this on my cluster`);
@@ -253,7 +326,7 @@ export function initAsk(root: HTMLElement): void {
       show(clusterRow, "up", "Running on my cluster.");
     } catch (e) {
       if (ticket !== current) return;
-      render(result, answer, q);
+      render(result, answer, q, tryExample());
       show(clusterRow, "idle", (e as Error).message);
     }
   }
@@ -299,29 +372,42 @@ export function initAsk(root: HTMLElement): void {
     if (embedder) return;
     show(embedRow, "busy", "Loading in your browser…");
     const progress = tracker(embedRow);
-    embedder = new Worker(new URL("./embed.worker.ts", import.meta.url), { type: "module" });
-    embedder.addEventListener("message", async (e: MessageEvent<EmbedMessage>) => {
+    const worker = new Worker(new URL("./embed.worker.ts", import.meta.url), { type: "module" });
+    embedder = worker;
+    const settle = (id: number, out: number[][] | null) => {
+      pending.get(id)?.(out);
+      pending.delete(id);
+    };
+    // Lets go of every question still waiting on the model, so each is answered by keyword.
+    const fail = (message: string) => {
+      console.error(`Embedding model failed to start: ${message}`);
+      show(embedRow, "idle", "Couldn't start in this browser, so search matches keywords.");
+      worker.terminate();
+      embedder = null;
+      semantic = false;
+      for (const id of [...pending.keys()]) settle(id, null);
+    };
+    worker.addEventListener("error", (e) => fail(e.message));
+    worker.addEventListener("message", async (e: MessageEvent<EmbedMessage>) => {
       const msg = e.data;
       if (msg.type === "progress") progress(msg);
-      else if (msg.type === "vectors") {
-        pending.get(msg.id)?.(msg.vectors);
-        pending.delete(msg.id);
-      } else if (msg.type === "ready") {
+      else if (msg.type === "vectors") settle(msg.id, msg.vectors);
+      else if (msg.type === "ready") {
         show(embedRow, "busy", "Reading my write-ups…");
         const started = performance.now();
-        await embedPassages(corpus);
+        await embedPassages();
+        if (!embedder) return; // it failed meanwhile, and its row says so
+        if (!vectors.size) return fail("it couldn't read the write-ups");
+        semantic = true;
         const where = msg.backend === "webgpu" ? "GPU" : "CPU";
         show(embedRow, "up", `Running on your ${where}. Read ${corpus.length} write-ups in ${Math.round(performance.now() - started)} ms.`);
-        if (input.value.trim() && !writing) void ask(input.value);
-      } else {
-        console.error(`Embedding model failed to start: ${msg.message}`);
-        show(embedRow, "idle", "Couldn't start in this browser, so search matches keywords.");
-        embedder?.terminate();
-        embedder = null;
-        vectors = null;
-      }
+        if (waiting) void ask(waiting);
+      } else if (msg.id !== undefined) {
+        console.error(`Embedding model failed to read: ${msg.message}`);
+        settle(msg.id, null);
+      } else fail(msg.message);
     });
-    embedder.postMessage({ type: "load" });
+    worker.postMessage({ type: "load" });
   }
 
   function startGenerator() {
@@ -346,7 +432,8 @@ export function initAsk(root: HTMLElement): void {
         writing.meta.textContent = `${writtenBy(GENERATOR.name, "on your GPU", msg.ms, msg.tokens)}, from these notes`;
       } else if (msg.id !== undefined) {
         console.error(`Language model failed to answer: ${msg.message}`);
-        if (writing?.id === msg.id) render(result, writing.fallback, writing.question);
+        if (writing?.id !== msg.id) return; // a newer question has taken its place
+        render(result, writing.fallback, writing.question, tryExample());
         writing = null;
       } else {
         console.error(`Language model failed to start: ${msg.message}`);

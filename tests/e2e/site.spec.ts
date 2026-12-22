@@ -1,18 +1,19 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Route } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { person } from "../../src/data/site";
 import { GITHUB, LIVE } from "./fixtures";
 
 // The live figures and my GitHub account are queried in production; tests serve a fixed set so answers are stable.
 // The Hugging Face Hub is blocked, so the model that starts loading near the AI section fails fast and answers stay on
 // keyword matching; model.spec.ts covers the real model. WebGPU is hidden, as on CI's GPU-less browsers, so the
 // browser's language model never shows up by chance.
-async function open(page: Page, path = "/") {
+async function open(page: Page, path = "/", github: (r: Route) => unknown = (r) => r.fulfill({ json: GITHUB })) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined }));
   await page.route("**/api/live", (r) => r.fulfill({ json: LIVE }));
-  await page.route("**/api/github", (r) => r.fulfill({ json: GITHUB }));
+  await page.route("**/api/github", (r) => github(r));
   await page.route("https://huggingface.co/**", (r) => r.abort());
   await page.goto(path);
   return errors;
@@ -122,6 +123,79 @@ test("the live figures stay hidden when the cluster can't be reached", async ({ 
   await page.goto("/");
   await expect(page.locator("[data-trace]")).toHaveAttribute("data-state", "live");
   await expect(page.locator("[data-stats]")).toBeHidden();
+});
+
+test("with GitHub unavailable, its questions say so, offer no hand-off and render no chips", async ({ page }) => {
+  await page.route("**/api/flags*", (r) => r.fulfill({ json: { clusterLlm: true, clusterModel: "qwen3-4b" } }));
+  await open(page, "/", (r) => r.fulfill({ status: 503, json: { message: "GitHub is unavailable." } }));
+  await expect(page.getByRole("radio", { name: "On my cluster" })).toBeVisible();
+  const result = page.locator("[data-ask-result]");
+  await page.getByLabel("Your question").fill("How much do you commit?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(result.getByRole("link", { name: /GitHub/ })).toHaveAttribute("href", person.github);
+  await expect(result.getByRole("button")).toHaveCount(0);
+  await expect(result).not.toContainText(/\d+ pods/);
+  await page.getByLabel("Your question").fill("What languages do you write?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(result.getByRole("link", { name: /GitHub/ })).toHaveAttribute("href", person.github);
+  await expect(result.getByRole("button")).toHaveCount(0);
+  await expect(result).not.toContainText("No figure answers");
+  await expect(page.locator("[data-suggest]", { hasText: "How much do you commit?" })).toHaveCount(0);
+  await expect(page.locator("[data-suggest]", { hasText: "What languages do you write?" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "How many pods are running right now?" })).toBeVisible();
+});
+
+test("a delayed GitHub feed shows Still loading, and a later question takes precedence over it", async ({ page }) => {
+  let release!: () => void;
+  const feed = new Promise<void>((resolve) => (release = resolve));
+  await open(page, "/", async (r) => {
+    await feed;
+    await r.fulfill({ json: GITHUB });
+  });
+  const result = page.locator("[data-ask-result]");
+  await page.getByLabel("Your question").fill("How much do you commit?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(result).toContainText("Still loading");
+  await page.getByLabel("Your question").fill("How many pods are running right now?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(result).toContainText("Right now 212 pods are running across 87 workloads.");
+  release();
+  await expect(page.locator('[data-stat="commits"] dd')).toHaveText("17,572");
+  await expect(result).toContainText("Right now 212 pods are running across 87 workloads.");
+  await expect(result).not.toContainText("17,572");
+  await page.getByLabel("Your question").fill("How much do you commit?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(result).toContainText("In the last year on GitHub I made 17,572 commits");
+});
+
+test("a question asked while GitHub loads is answered when it arrives, and its example is offered only then", async ({ page }) => {
+  let release!: () => void;
+  const feed = new Promise<void>((resolve) => (release = resolve));
+  await open(page, "/", async (r) => {
+    await feed;
+    await r.fulfill({ json: GITHUB });
+  });
+  const result = page.locator("[data-ask-result]");
+  await expect(page.getByRole("button", { name: "How often do you deploy?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "How much do you commit?" })).toBeHidden();
+  await page.getByLabel("Your question").fill("How much do you commit?");
+  await page.keyboard.press("Enter");
+  await expect(result).toContainText("Still loading");
+  release();
+  await expect(result).toContainText("In the last year on GitHub I made 17,572 commits");
+  await expect(page.getByRole("button", { name: "How much do you commit?" })).toBeVisible();
+});
+
+test("with Save-Data on, the embedding model waits for its button and keywords still answer", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "connection", { get: () => ({ saveData: true }) }));
+  const downloads: string[] = [];
+  page.on("request", (r) => { if (r.url().startsWith("https://huggingface.co/")) downloads.push(r.url()); });
+  await open(page);
+  await page.locator("#ai").scrollIntoViewIfNeeded();
+  await expect(page.getByRole("button", { name: "Turn on (35 MB)" })).toBeVisible();
+  await page.getByRole("button", { name: "What languages do you write?" }).click();
+  await expect(page.locator("[data-ask-result]")).toContainText("written mostly in TypeScript (2)");
+  expect(downloads).toEqual([]);
 });
 
 test("the request path explorer works from the keyboard", async ({ page }) => {

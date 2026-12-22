@@ -53,6 +53,7 @@ self.addEventListener("message", async (event: MessageEvent<Request>) => {
       self.postMessage({ type: "vectors", id: msg.id, vectors });
     }
   } catch (err) {
-    self.postMessage({ type: "error", message: err instanceof Error ? err.message : String(err) });
+    // With an id, only that request failed and the model still runs; without one, the model couldn't load.
+    self.postMessage({ type: "error", id: msg.type === "embed" ? msg.id : undefined, message: err instanceof Error ? err.message : String(err) });
   }
 });

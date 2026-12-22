@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { KeywordIndex, answerFrom, cosine, githubPassages, livePassages, pagePassages, semanticRank, tokenize, type Passage } from "../../src/scripts/ask/search";
+import {
+  EXAMPLES, KeywordIndex, answerFrom, cosine, githubPassages, livePassages, lookupSource, pagePassages, semanticRank, sourceState, tokenize,
+  type Passage, type Source, type SourceState,
+} from "../../src/scripts/ask/search";
 import type { GitHubFacts } from "../../src/scripts/github";
 
 // What /api/live and /api/github answer, frozen: the passages are built from these exactly as the page builds them.
@@ -47,6 +50,57 @@ describe("looking up facts", () => {
   });
 });
 
+
+// Each example question, the figure it is bound to and the feed that holds that figure (Ask.astro's suggestions).
+const examples: [string, string, Source][] = [
+  ["How many pods are running right now?", "live-pods", "live"],
+  ["What's the uptime this week?", "live-health", "live"],
+  ["How often do you deploy?", "live-automation", "live"],
+  ["How much do you commit?", "github-activity", "github"],
+  ["What languages do you write?", "github-languages", "github"],
+];
+const readyStates = (): Record<Source, SourceState> => ({
+  live: { status: "ready", passages: live },
+  github: { status: "ready", passages: githubPassages(github) },
+});
+
+describe("example questions", () => {
+  it("binds each example to one fact and one source, and answers from that fact when both feeds have data", () => {
+    expect(EXAMPLES).toEqual(examples.map(([question, fact, source]) => ({ question, fact, source })));
+    for (const [question, fact] of examples) {
+      const hit = lookupSource(question, readyStates());
+      expect(hit?.kind === "fact" && hit.passage.id).toBe(fact);
+    }
+  });
+
+  // A missing feed, a failed feed or a feed without the bound figure must never answer with another topic's figure.
+  it.each<[string, string, () => Record<Source, SourceState>, unknown]>([
+    ...examples.flatMap<[string, string, () => Record<Source, SourceState>, unknown]>(([question, , source]) => [
+      [`${question} (${source} empty)`, question, () => ({ ...readyStates(), [source]: sourceState(source === "live" ? livePassages({}) : []) }), { kind: "unavailable", source }],
+      [`${question} (${source} failed)`, question, () => ({ ...readyStates(), [source]: sourceState(null) }), { kind: "unavailable", source }],
+    ]),
+    ["pods while live loads", "How many pods are running right now?", () => ({ ...readyStates(), live: { status: "loading" } }), { kind: "loading", source: "live" }],
+    ["pods when live lacks pods", "How many pods are running right now?", () => ({ ...readyStates(), live: sourceState(livePassages({ uptime_7d_ratio: 0.9994 })) }), { kind: "unavailable", source: "live" }],
+    ["commits when GitHub failed", "how many commits did you make?", () => ({ ...readyStates(), github: sourceState(null) }), { kind: "unavailable", source: "github" }],
+    ["deploys when live has only CI jobs", "How often do you deploy?", () => ({ ...readyStates(), live: sourceState(livePassages({ ci_jobs_day: 140 })) }), { kind: "unavailable", source: "live" }],
+    ["commits by the day when GitHub failed", "How many commits did you make in the last day?", () => ({ ...readyStates(), github: sourceState(null) }), { kind: "unavailable", source: "github" }],
+    ["a how question about a figure that isn't here", "How are backups done?", readyStates, { kind: "explanation" }],
+    ["a question no source covers", "favourite pizza topping", readyStates, null],
+    ["a question no source covers, with a quantity", "How many bicycles do you own?", readyStates, null],
+    ["a question no source covers yet", "What is catpcha?", () => ({ ...readyStates(), github: { status: "loading" } }), { kind: "loading", source: "github" }],
+  ])("%s", (_label, question, states, expected) => {
+    expect(lookupSource(question, states())).toEqual(expected);
+  });
+
+  it("answers an example typed without its punctuation or capitals, and a neighbour of a failed feed", () => {
+    const states = { ...readyStates(), github: sourceState(null) };
+    const typed = lookupSource(" whats the uptime this week ", states);
+    expect(typed?.kind === "fact" && typed.passage.id).toBe("live-health");
+    const current = lookupSource("What's your current uptime?", states);
+    expect(current?.kind === "fact" && current.passage.id).toBe("live-health");
+  });
+});
+
 describe("GitHub passages", () => {
   const byId = new Map(githubPassages(github).map((p) => [p.id, p.text]));
   it("states the year's activity, the languages and the latest work from the data", () => {
@@ -59,8 +113,10 @@ describe("GitHub passages", () => {
     expect(byId.get("repo-thedougler-catpcha")).toBe("A self-hosted cat game that unlocks an encrypted note.");
     expect(byId.has("repo-thedougler-nido")).toBe(false);
   });
-  it("says nothing it has no data for", () => {
-    expect(githubPassages({ ...github, contributions: { total: 0, commits: 0, pullRequests: 0, issues: 0 }, repositories: [] })).toEqual([]);
+  it("answers a zero with the zero, not with no data", () => {
+    const zeros = githubPassages({ ...github, contributions: { total: 0, commits: 0, pullRequests: 0, issues: 0 }, repositories: [] });
+    expect(zeros.map((p) => p.text)).toEqual(["In the last year on GitHub I made 0 commits, 0 pull requests and 0 issues."]);
+    expect(livePassages({ deploys_day: 0 }).find((p) => p.id === "live-automation")?.text).toContain("0 deploys");
   });
 });
 

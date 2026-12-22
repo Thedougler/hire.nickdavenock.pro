@@ -1,15 +1,7 @@
 ---
 import { GENERATOR } from "../scripts/ask/prompt";
+import { EXAMPLES } from "../scripts/ask/search";
 import Sources from "./Sources.astro";
-
-// Objective questions, which the lookup answers from data (tests/unit/search.test.ts routes each one).
-const suggestions = [
-  "How many pods are running right now?",
-  "What's the uptime this week?",
-  "How often do you deploy?",
-  "How much do you commit?",
-  "What languages do you write?",
-];
 ---
 <section id="ai" aria-labelledby="ai-title">
   <div class="wrap">
@@ -85,8 +77,9 @@ const suggestions = [
         <input id="ask-input" name="q" type="search" placeholder="Ask about my lab or my work" autocomplete="off" maxlength="300" />
         <button class="button primary" type="submit">Ask</button>
       </form>
-      <ul class="suggestions" aria-label="Example questions">
-        {suggestions.map((s) => <li><button type="button" class="chip" data-suggest>{s}</button></li>)}
+      <!-- An example shows once the figure that answers it has arrived (offerExamples in controller.ts). -->
+      <ul class="suggestions" aria-label="Example questions" data-examples hidden>
+        {EXAMPLES.map(({ question }) => <li hidden><button type="button" class="chip" data-suggest>{question}</button></li>)}
       </ul>
 
       <div class="result" data-ask-result aria-live="polite"></div>
