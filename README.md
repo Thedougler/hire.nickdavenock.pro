@@ -30,7 +30,7 @@ served from his homelab's Kubernetes cluster.
 ## Develop
 
 ```sh
-mise run setup        # node, go, the packages and agent skills
+mise run setup        # node, go, the packages, Chromium and agent skills
 mise run dev          # the site with hot reload (the /api routes need the Go server)
 mise run build        # site + server/portfolio
 ./server/portfolio    # http://localhost:8080

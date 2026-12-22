@@ -2,8 +2,8 @@
 # Node matches the runner image's own.
 #
 # Each check is a task named `ci:<name>` that lists every file it reads as `sources`. CI runs a check only when a change
-# touches one of them, or this file. Shared set-up (install, chromium, build) is a plain task the checks name in
-# `depends`: it runs once, and only when a check needs it. `outputs = []` makes a check run every time you call it.
+# touches one of them, or this file. What a check needs first (setup:deps, setup:project, build) it names in `depends`:
+# each runs once, and does nothing when it is up to date. `outputs = []` makes a check run every time you call it.
 # The runner has 2 cores, so the heavy checks take turns: Go, then the browser tests.
 #
 # The tasks every project shares (`setup`, `ci`, and the workflow, shell and Markdown lint) are in .config/mise/conf.d/template.toml.
@@ -16,19 +16,48 @@ go = "1.27.5"
 description = "Run the site with hot reload"
 run = "npm run dev"
 
-[tasks.install]
-description = "Install the npm packages, unless node_modules is newer than the lockfile"
-run = "[ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --no-audit --no-fund"
+# Here and not in mise.setup.toml, because the public copy of this repository has mise.toml alone.
+[tasks."setup:deps"]
+description = "Install the locked packages"
+sources = ["package.json", "package-lock.json", "server/go.mod", "server/go.sum"]
+outputs = ["node_modules/.package-lock.json"]
+run = ["npm ci", "cd server && go mod download"]
 
-[tasks.chromium]
-description = "Install Playwright's Chromium, unless CHROMIUM_PATH names another"
-depends = ["install"]
-run = '[ -n "${CHROMIUM_PATH:-}" ] || npx playwright install chromium'
+# `mise run setup` runs both, and a browser check runs them first. The locked Playwright says which system packages and
+# which browser it needs, so an update of it brings its own. Its dry run exits 0 when nothing is missing.
+# Context7: /microsoft/playwright, "install-deps dry-run"
+[tasks."setup:system"]
+description = "Install Chromium's system libraries and fonts"
+run = '''
+version=$(node -p 'require("./package-lock.json").packages["node_modules/playwright-core"].version')
+deps() { npx --yes "playwright@$version" install-deps "$@" chromium; }
+deps --dry-run >/dev/null 2>&1 || deps
+'''
 
+[tasks."setup:project"]
+description = "Install Playwright's Chromium, unless CHROMIUM_PATH names another, and start it once"
+depends = ["setup:deps", "setup:system"]
+run = '''
+[ -n "${CHROMIUM_PATH:-}" ] || npx playwright install chromium
+node -e 'require("playwright").chromium.launch({ channel: "chromium", executablePath: process.env.CHROMIUM_PATH }).then((b) => b.close())'
+'''
+
+# The page names the commit it was built from (src/data/build.ts). A commit that changes none of the sources builds nothing,
+# so a local page keeps the older commit; the image always builds, so the deployed one is right.
 [tasks.build]
 description = "Build the site and the server binary (the server embeds dist/)"
-depends = ["install"]
-run = ["npm run build", "rm -rf server/dist && cp -r dist server/dist", "cd server && go build -o portfolio ."]
+depends = ["setup:deps"]
+sources = [
+  "src/**", "public/**", "scripts/precompress.mjs", "astro.config.mjs", "tsconfig.json", "package.json",
+  "package-lock.json", "server/*.go", "!server/*_test.go", "server/go.*",
+]
+outputs = ["server/dist/index.html", "server/portfolio"]
+# A static binary: the image has nothing else in it.
+run = [
+  "npm run build",
+  "rm -rf server/dist && cp -r dist server/dist",
+  "cd server && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o portfolio .",
+]
 
 [tasks.test]
 description = "Unit tests: TypeScript and Go"
@@ -36,14 +65,14 @@ depends = ["ci:unit", "ci:go"]
 
 [tasks."ci:unit"]
 description = "TypeScript unit tests (Vitest)"
-depends = ["install"]
+depends = ["setup:deps"]
 sources = ["src/**", "tests/unit/**", "vitest.config.ts", "tsconfig.json", "package.json", "package-lock.json"]
 outputs = []
 run = "npm test"
 
 [tasks."ci:types"]
 description = "Type check (astro check)"
-depends = ["install"]
+depends = ["setup:deps"]
 # tsconfig.json includes every script in the repository.
 sources = [
   "src/**", "**/*.ts", "**/*.js", "**/*.mjs", "**/*.cjs", "tsconfig.json", "package.json", "package-lock.json",
@@ -61,7 +90,7 @@ run = "cd server && go vet ./... && go test -race -count=1 ./..."
 [tasks."ci:e2e"]
 alias = "e2e"
 description = "Browser tests against the real server: behaviour, accessibility, visual regression"
-depends = ["build", "chromium"]
+depends = ["build", "setup:project"]
 wait_for = ["ci:unit", "ci:types", "ci:go"]
 sources = [
   "src/**", "public/**", "server/**", "!server/**/*_test.go", "scripts/precompress.mjs", "astro.config.mjs",
@@ -70,11 +99,16 @@ sources = [
 outputs = []
 run = "npx playwright test"
 
+[tasks.baselines]
+description = "Render new visual baselines, on the runner image that CI compares against (ci.yml)"
+depends = ["build", "setup:project"]
+run = "npx playwright test --grep visual --update-snapshots=all"
+
 # Run by hand, not by CI, until its results hold steady (Nick, 2026-12-22): naming it `ci:lighthouse` puts it back
 # (https://github.com/Thedougler/portfolio/issues/53).
 [tasks.lighthouse]
 description = "Lighthouse performance, accessibility and SEO budgets against the real server"
-depends = ["build", "chromium"]
+depends = ["build", "setup:project"]
 wait_for = ["ci:unit", "ci:types", "ci:go", "ci:e2e"]
 sources = [
   "src/**", "public/**", "server/**", "!server/**/*_test.go", "scripts/precompress.mjs", "astro.config.mjs",
