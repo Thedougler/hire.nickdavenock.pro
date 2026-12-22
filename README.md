@@ -6,16 +6,20 @@ served from his homelab's Kubernetes cluster.
 ## What's in it
 
 - **Site** (`src/`): Astro, static, mobile first. Each interactive section loads its own small script.
-  - The hero draws the path each visit took (`/api/trace`): the Cloudflare location, the tunnel, the gateway and the
-    pod that answered, as an accessible tab list that lights up hop by hop.
+  - The hero says in one sentence which pod answered, and the homelab section draws the path the visit took
+    (`/api/trace`): the Cloudflare location, the tunnel, the gateway and the pod, as an accessible tab list that lights
+    up hop by hop.
   - The homelab section shows live reliability figures (`/api/live`): 7-day uptime, machines up, response time,
     deploys, CI jobs and merged pull requests.
-  - "Ask about my homelab" answers from public-safe write-ups (`src/data/knowledge.ts`) and the cluster's live public
-    figures. Keyword search works at once; an embedding model (`Xenova/bge-small-en-v1.5`) loads by itself near the
-    section and finds answers by meaning, in the browser through Transformers.js.
-  - In progress, behind the `llm` feature flag: a language model (Qwen3.5 0.8B) that runs on the visitor's GPU with
-    WebGPU and writes each answer from the passages search found. Open the site with `?llm=on` to try it in your
-    browser (remembered there) and `?llm=off` to hide it again; visitors never see it.
+  - "I can put AI to work" answers questions word for word from the cluster's live public figures (`/api/live`) and
+    Nick's GitHub (`/api/github`). Keyword search works at once; an embedding model (`Xenova/bge-small-en-v1.5`) loads
+    by itself near the section and finds answers by meaning, in the browser through Transformers.js.
+  - Where the browser has WebGPU, a language model (Qwen3.5 0.8B) can write the answer on the visitor's GPU from the
+    passages search found. It downloads only when the visitor presses its button.
+  - Behind the `cluster-llm` feature flag: a language model on the cluster (`/api/chat`). `/api/flags` reports it as
+    `clusterLlm`, true only while the flag is on and the model answers. Open the site with `?preview=on` to become a
+    preview visitor, who can get flagged features before everyone else (remembered in that browser), and
+    `?preview=off` to stop.
   - The contact form sends no email address to the page.
 - **Server** (`server/`): Go, a single static binary with the build embedded, serving precompressed files.
   - Listeners: the site on `:8080`; `/healthz` and Prometheus `/metrics` on `:9090`.
@@ -52,10 +56,9 @@ ticked. It renders them on the CI runner and pushes them to the branch `update-v
 
 `.github/workflows/image.yml` calls homelab-ops' shared `app-image.yml`. It builds the Dockerfile on the cluster's
 BuildKit, and the build runs the unit tests and the binary's `-smoke` check before anything is pushed. A push to `main`
-publishes a release tag. Flux image automation in homelab-ops then pins its digest and rolls it out
-(`clusters/homelab/apps/production/portfolio/`). Each open pull request also gets a preview on the LAN and tailnet.
+publishes a release tag. Flux image automation in homelab-ops then pins its digest and rolls it out. Each open pull
+request also gets a preview on the LAN and tailnet.
 
-The internet reaches the site through homelab-ops' Cloudflare Tunnel `***REMOVED***`
-(`infrastructure/cloudflare/tunnel.tf`, which also owns the `hire` DNS record); the LAN and the tailnet reach the same
-name directly through split DNS. Behind the tunnel every request arrives from the cloudflared pods, so the server reads
-the visitor's address from `Cf-Connecting-Ip`.
+The internet reaches the site through a Cloudflare Tunnel; the LAN and the tailnet reach the same name directly through
+split DNS. Behind the tunnel every request arrives from the cloudflared pods, so the server reads the visitor's address
+from `Cf-Connecting-Ip`.
