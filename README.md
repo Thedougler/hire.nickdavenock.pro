@@ -45,7 +45,7 @@ the checks a change touches:
 mise run ci           # every check
 mise run test         # Vitest and go test -race
 mise run e2e          # Playwright at phone and desktop sizes: behaviour, axe accessibility, visual regression
-mise run lighthouse   # Lighthouse CI budgets (lighthouserc.cjs)
+mise run lighthouse   # Lighthouse budgets (lighthouserc.cjs), by hand only
 ```
 
 To refresh the visual baselines after an intended change, run the `ci` workflow by hand with **update-snapshots**
