@@ -10,10 +10,11 @@ export default defineConfig({
   // on 3 CPUs made full-page screenshots miss their deadline. availableParallelism() follows the cgroup quota.
   workers: process.env.CI ? availableParallelism() : undefined,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  // No retries: a test that passes on a second try failed on the same code, and a retry would hide it.
+  retries: 0,
   reporter: [["list"], ["html", { open: "never" }]],
   snapshotPathTemplate: "tests/e2e/__screenshots__/{projectName}/{arg}{ext}",
-  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: "disabled" } },
+  expect: { toMatchSnapshot: { maxDiffPixelRatio: 0.01 } },
   use: {
     baseURL: "http://127.0.0.1:4180",
     trace: "retain-on-failure",

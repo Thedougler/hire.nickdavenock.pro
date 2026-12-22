@@ -271,12 +271,22 @@ test.describe("visual", () => {
     await open(page);
     await page.waitForLoadState("networkidle");
     await page.evaluate(() => document.fonts.ready);
-    await expect(page).toHaveScreenshot("page.png", {
+    await settled(page);
+    // One screenshot of the page at rest, compared with the baseline. `toHaveScreenshot` instead shoots until two
+    // consecutive shots match within its 5 s expect timeout; a full-page shot on a CPU-starved runner took longer than
+    // that and failed a page that had not changed (CI run 50687415411, passed on retry). The page's own signals above
+    // say when it is at rest, so the comparison waits on nothing else.
+    const shot = await page.screenshot({
       fullPage: true,
+      // As toHaveScreenshot shoots by default, so the baselines stay the same images.
+      animations: "disabled",
+      caret: "hide",
+      scale: "css",
       mask: [
         page.locator("[data-trace]"), page.locator("[data-route] [data-value]"), page.locator("[data-timing]"),
         page.locator("[data-commit]"), page.locator('[data-model="embed"]'),
       ],
     });
+    expect(shot).toMatchSnapshot("page.png");
   });
 });
