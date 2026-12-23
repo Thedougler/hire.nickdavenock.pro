@@ -6,9 +6,9 @@ import { person } from "../data/site";
     <a class="wordmark" href="#top">{person.name}</a>
     <nav aria-label="Site">
       <ul>
+        <li><a href="#work">Projects</a></li>
         <li><a href="#homelab">My lab</a></li>
         <li><a href="#ai">AI</a></li>
-        <li><a href="#work">Projects</a></li>
         <li><a href="#contact">Contact</a></li>
         <li><a href={person.showcase}>Dashboard</a></li>
       </ul>
@@ -37,8 +37,8 @@ import { person } from "../data/site";
   nav a { text-decoration: none; color: var(--muted); font-size: var(--step--1); transition: color 150ms; }
   nav a:hover { color: var(--ink); }
   /* Narrow screens keep the links that matter most, Contact and the live dashboard, dropping the others in turn. */
-  @media (max-width: 30rem) { nav li:nth-child(2) { display: none; } }
-  @media (max-width: 26rem) { nav li:nth-child(3) { display: none; } }
+  @media (max-width: 30rem) { nav li:nth-child(3) { display: none; } }
+  @media (max-width: 26rem) { nav li:nth-child(2) { display: none; } }
   @media (max-width: 24rem) { nav li:first-child { display: none; } }
 </style>
 
@@ -47,7 +47,8 @@ import { person } from "../data/site";
   const header = document.querySelector<HTMLElement>("[data-header]");
   const name = document.getElementById("hero-title");
   if (header && name) {
-    new IntersectionObserver(([e]) => header.toggleAttribute("data-past", !e.isIntersecting), { rootMargin: "-52px 0px 0px 0px" }).observe(name);
+    // One callback can carry several changes, oldest first: only the last says where the name is now.
+    new IntersectionObserver((es) => header.toggleAttribute("data-past", !es[es.length - 1].isIntersecting), { rootMargin: "-52px 0px 0px 0px" }).observe(name);
   } else {
     header?.setAttribute("data-past", "");
   }

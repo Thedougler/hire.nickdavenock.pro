@@ -5,7 +5,7 @@
 // live figures, my GitHub account) and from the page's own copy (site.ts); the sentences are fixed templates filled
 // with those values, so an answer is always the data, word for word. A question about a figure that didn't arrive says
 // so, and is never answered with a figure about something else (lookupSource).
-import { about, capabilities, deliveryPath, requestPath } from "../../data/site";
+import { about, capabilities, caseStudies, caseStudyFacts, contributions, deliveryPath, requestPath } from "../../data/site";
 import type { GitHubFacts } from "../github";
 import { has as present, percent, type LiveFigures } from "../live";
 
@@ -203,13 +203,20 @@ export function githubPassages(g: GitHubFacts): Passage[] {
   return out;
 }
 
-// The page's own copy, which the language models may also answer from: how I work, what I bring, and the two paths
-// this site draws (how a request reaches it, how a change ships). It is already on the page, so it can't drift from it.
+// The page's own copy, which the language models may also answer from: how I work, what I bring, my case studies and
+// smaller contributions, and the two paths this site draws (how a request reaches it, how a change ships). It is
+// already on the page, so it can't drift from it.
 export function pagePassages(): Passage[] {
   return [
     { id: "page-about", topic: "Who I am", text: about.lede },
     ...about.traits.map((t, i) => ({ id: `page-trait-${i}`, topic: t.title.replace(/\.$/, ""), text: t.body })),
     ...capabilities.map((c, i) => ({ id: `page-capability-${i}`, topic: c.title, text: c.body })),
+    ...caseStudies.map((c) => ({
+      id: `page-case-${c.id}`,
+      topic: c.title,
+      text: [...caseStudyFacts(c), ...(c.steps ?? []).map((s) => [s.title, s.body])].map(([label, body]) => `${label}: ${body}`).join(" "),
+    })),
+    { id: "page-contributions", topic: "Contributions to other projects", text: contributions.map((c) => `${c.repo} (${c.kind.toLowerCase()}): ${c.body}`).join(" ") },
     { id: "page-request", topic: "How a request reaches this site", text: requestPath.map((h) => `${h.name}: ${h.body}`).join(" ") },
     { id: "page-delivery", topic: "How a change ships", text: deliveryPath.map((s) => `${s.name}: ${s.body}`).join(" ") },
   ];

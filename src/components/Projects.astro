@@ -1,18 +1,85 @@
 ---
-import { person } from "../data/site";
+import { caseStudies, caseStudyFacts, contributions, person } from "../data/site";
+
+const isPull = (url: string) => /\/pull\/\d+$/.test(url);
 ---
-<!-- The repositories I've pinned on GitHub and my pull requests to other people's projects, as /api/github reports
-     them (src/scripts/github.ts): what I choose to show there is what shows here, so nothing is copied. Without
-     JavaScript, or before they load, the link stands in. -->
+<!-- Three case studies and two smaller contributions from site.ts, complete in the HTML. GitHub (/api/github,
+     src/scripts/github.ts) then adds each featured pull request's state to the line kept free for it, and fills the
+     list below with the repositories I've pinned and my other pull requests, so nothing above it moves. -->
 <section id="work" aria-labelledby="work-title">
   <div class="wrap">
     <h2 id="work-title">Projects</h2>
+    <div data-reveal-children>
+      {caseStudies.map((c) => (
+        <article aria-labelledby={`case-${c.id}`}>
+          <h3 id={`case-${c.id}`}>{c.title}</h3>
+          <dl class="facts">
+            {caseStudyFacts(c).map(([label, body]) => (
+              <div>
+                <dt>{label}</dt>
+                <dd>{body}</dd>
+              </div>
+            ))}
+          </dl>
+          {c.steps && (
+            <ol class="steps">
+              {c.steps.map((s) => (
+                <li>
+                  <h4>{s.title}</h4>
+                  <p>{s.body}</p>
+                  <p class="proof">
+                    <a href={s.link.url}>{s.link.text}</a>
+                    {isPull(s.link.url) && <span class="state" data-pull-state={s.link.url}></span>}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+          {c.links?.map((l) => <p class="proof"><a href={l.url}>{l.text}</a></p>)}
+        </article>
+      ))}
+    </div>
+
+    <ul class="contributions" data-reveal-children>
+      {contributions.map((c) => (
+        <li>
+          <h3>{c.kind}</h3>
+          <p>{c.body}</p>
+          <p class="proof">
+            <a href={c.url}>{c.repo}</a>
+            {isPull(c.url) && <span class="state" data-pull-state={c.url}></span>}
+          </p>
+        </li>
+      ))}
+    </ul>
+
     <div class="list" data-projects data-reveal-children hidden></div>
     <p class="all"><a href={person.github}>All my repositories on GitHub</a></p>
   </div>
 </section>
 
 <style>
+  article { border-top: 1px solid var(--line); padding-block: var(--space-l); }
+  /* The first case study leads. */
+  article:first-child h3 { font-size: var(--step-2); letter-spacing: -0.02em; }
+  .facts, .steps, .contributions { display: grid; gap: var(--space-m) var(--space-l); margin: var(--space-m) 0 0; }
+  @media (min-width: 40rem) { .facts, .contributions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 62rem) { .facts, .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .facts dt, .steps h4 { margin: 0 0 0.35em; font-size: var(--step-0); font-weight: 600; line-height: inherit; }
+  .facts dd { margin: 0; color: var(--muted); max-width: 62ch; }
+
+  .steps, .contributions { list-style: none; padding: 0; }
+  .steps { margin-top: var(--space-l); padding: var(--space-m); background: var(--raise); border-radius: var(--radius); }
+  .steps li, .contributions li { display: flex; flex-direction: column; }
+  .steps p, .contributions p { max-width: 62ch; }
+  .steps p:not(.proof), .contributions p:not(.proof) { color: var(--muted); }
+  .contributions { border-top: 1px solid var(--line); padding-block: var(--space-l); margin: 0; }
+  .contributions h3 { margin-bottom: 0.5em; }
+
+  /* A pull request's state has its own line, there before the state is, so that filling it moves nothing. */
+  .proof { margin-top: var(--space-s); }
+  .state { display: block; min-height: 1lh; color: var(--muted); font-size: var(--step--1); }
+
   .list { border-top: 1px solid var(--line); }
   .list :global(.project) { border-bottom: 1px solid var(--line); }
   .list :global(summary) {
@@ -53,8 +120,9 @@ import { person } from "../data/site";
 
 <script>
   import { fetchGitHub } from "../scripts/github";
-  import { renderProjects } from "../scripts/projects";
+  import { renderProjects, showPullStates } from "../scripts/projects";
 
   const list = document.querySelector<HTMLElement>("[data-projects]");
-  if (list) void fetchGitHub().then((facts) => facts && renderProjects(list, facts.pinned, facts.upstream));
+  const slots = document.querySelectorAll<HTMLElement>("[data-pull-state]");
+  if (list) void fetchGitHub().then((facts) => facts && renderProjects(list, facts.pinned, showPullStates(slots, facts.upstream)));
 </script>

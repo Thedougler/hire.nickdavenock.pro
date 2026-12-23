@@ -9,6 +9,9 @@ served from his homelab's Kubernetes cluster.
   - The hero says in one sentence which pod answered, and the homelab section draws the path the visit took
     (`/api/trace`): the Cloudflare location, the tunnel, the gateway and the pod, as an accessible tab list that lights
     up hop by hop.
+  - The projects section has three case studies and two smaller contributions, written in `src/data/site.ts` and readable
+    without JavaScript. GitHub (`/api/github`) adds each featured pull request's state, the pinned repositories and other
+    recent pull requests.
   - The homelab section shows live reliability figures (`/api/live`): 7-day uptime, machines up, response time,
     deploys, CI jobs and merged pull requests.
   - "I can put AI to work" answers questions word for word from the cluster's live public figures (`/api/live`) and

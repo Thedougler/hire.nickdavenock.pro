@@ -7,7 +7,7 @@ import { parseEvents, askCluster } from "../../src/scripts/ask/cluster";
 import { validate } from "../../src/scripts/contact";
 import { referrerHost } from "../../src/scripts/rum";
 import { githubStats, type GitHubFacts } from "../../src/scripts/github";
-import { projectMeta, renderProjects, upstreamMeta } from "../../src/scripts/projects";
+import { projectMeta, pullState, renderProjects, showPullStates, upstreamMeta } from "../../src/scripts/projects";
 
 describe("trace", () => {
   it("labels each hop of a Cloudflare request and times it", () => {
@@ -150,6 +150,17 @@ describe("GitHub on the page", () => {
     expect(projectMeta({ language: "Go", pushedAt: "2026-12-21T01:00:00Z" })).toBe("Written in Go, last pushed 21 December 2026.");
     expect(projectMeta({ language: null, pushedAt: "not a date" })).toBe("");
     expect(upstreamMeta(facts.upstream[0])).toBe("Merged into medik8s/self-node-remediation, on 12 December 2026.");
+    expect(upstreamMeta({ ...facts.upstream[0], state: "CLOSED", mergedAt: null })).toBe("Closed without merging at medik8s/self-node-remediation.");
+  });
+  it("says where a featured pull request stands, and leaves the others for the list", () => {
+    const [pr] = facts.upstream;
+    expect(pullState({ ...pr, state: "OPEN" })).toBe("Open since 1 December 2026");
+    expect(pullState({ ...pr, state: "CLOSED", mergedAt: null })).toBe("Closed without merging");
+    document.body.innerHTML = `<span data-pull-state="${pr.url}"></span><span data-pull-state="https://github.com/a/b/pull/1"></span>`;
+    const slots = document.querySelectorAll<HTMLElement>("[data-pull-state]");
+    const other = { ...pr, url: "https://github.com/a/b/pull/2" };
+    expect(showPullStates(slots, [pr, other])).toEqual([other]);
+    expect([...slots].map((s) => s.textContent)).toEqual(["Merged on 12 December 2026", ""]);
   });
   it("lists pinned public repositories and upstream work, never a private repository", () => {
     document.body.innerHTML = `<div data-projects hidden></div>`;

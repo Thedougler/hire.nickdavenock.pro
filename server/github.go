@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -16,12 +17,17 @@ import (
 )
 
 // Nick's GitHub, read from the GraphQL API at most once an hour: his contribution totals, his own and hobvtt's
-// active repositories, his pinned ones, and his recent pull requests to other people's public projects. The page and
-// the cluster model both read it, so what they say about his work comes from GitHub rather than a hand-kept list.
+// active repositories, his pinned ones, his recent pull requests to other people's public projects and the two the
+// page's case studies feature, by number. The page and the cluster model both read it, so what they say about his work
+// comes from GitHub rather than a hand-kept list.
 //
 // The token can see private repositories. Of those only the name, description, language and last push leave this
 // file: never a link, and never anything read from the README, so a private project is named but never described
 // beyond what its own description says.
+//
+// The featured pull requests are the ones in src/data/site.ts. They have their own aliased lookups, because newer pull
+// requests push them out of the recent ones and a closed one never is among them.
+// Context7: /github/docs, "GraphQL aliases"
 const githubQuery = `query {
   user(login: "Thedougler") {
     contributionsCollection {
@@ -37,10 +43,7 @@ const githubQuery = `query {
       nodes { ... on Repository { ...repo } }
     }
     pullRequests(first: 20, orderBy: {field: CREATED_AT, direction: DESC}, states: [OPEN, MERGED]) {
-      nodes {
-        title url state createdAt mergedAt
-        repository { nameWithOwner isPrivate owner { login } stargazerCount }
-      }
+      nodes { ...pull }
     }
   }
   organization(login: "hobvtt") {
@@ -48,6 +51,16 @@ const githubQuery = `query {
       nodes { ...repo }
     }
   }
+  featuredReboot: repository(owner: "medik8s", name: "self-node-remediation") {
+    pullRequest(number: 408) { ...pull }
+  }
+  featuredOwners: repository(owner: "FairwindsOps", name: "controller-utils") {
+    pullRequest(number: 134) { ...pull }
+  }
+}
+fragment pull on PullRequest {
+  title url state createdAt mergedAt
+  repository { nameWithOwner isPrivate owner { login } stargazerCount }
 }
 fragment repo on Repository {
   owner { login }
@@ -62,7 +75,7 @@ fragment repo on Repository {
 
 const (
 	maxSummary  = 600 // characters of a README's first paragraph
-	maxUpstream = 6   // pull requests to other people's projects
+	maxUpstream = 6   // recent pull requests to other people's projects, before the featured ones
 )
 
 type githubContributions struct {
@@ -213,6 +226,11 @@ type graphqlPull struct {
 	} `json:"repository"`
 }
 
+// graphqlFeatured is one featured pull request's lookup. GitHub answers null, beside an error, for one it can't find.
+type graphqlFeatured struct {
+	PullRequest *graphqlPull `json:"pullRequest"`
+}
+
 type graphqlResponse struct {
 	Data struct {
 		User *struct {
@@ -233,6 +251,8 @@ type graphqlResponse struct {
 		Organization *struct {
 			Repositories graphqlRepos `json:"repositories"`
 		} `json:"organization"`
+		FeaturedReboot *graphqlFeatured `json:"featuredReboot"`
+		FeaturedOwners *graphqlFeatured `json:"featuredOwners"`
 	} `json:"data"`
 	Errors []struct {
 		Message string `json:"message"`
@@ -278,7 +298,7 @@ func (g *githubCache) fetch(ctx context.Context) (*githubFacts, error) {
 		},
 		Repositories: make([]githubRepo, 0, len(user.Repositories.Nodes)),
 		Pinned:       make([]githubRepo, 0, len(user.PinnedItems.Nodes)),
-		Upstream:     make([]githubPull, 0, maxUpstream),
+		Upstream:     make([]githubPull, 0, maxUpstream+2),
 	}
 	for _, n := range user.Repositories.Nodes {
 		facts.Repositories = append(facts.Repositories, publicFacts(n))
@@ -303,25 +323,42 @@ func (g *githubCache) fetch(ctx context.Context) (*githubFacts, error) {
 		if len(facts.Upstream) == maxUpstream {
 			break
 		}
-		if p.Repository.IsPrivate || ownOwners[p.Repository.Owner.Login] {
+		if isUpstream(p) {
+			facts.Upstream = append(facts.Upstream, publicPull(p))
+		}
+	}
+	for _, f := range []*graphqlFeatured{out.Data.FeaturedReboot, out.Data.FeaturedOwners} {
+		if f == nil || f.PullRequest == nil || !isUpstream(*f.PullRequest) {
 			continue
 		}
-		pull := githubPull{
-			Repo:      p.Repository.NameWithOwner,
-			Title:     p.Title,
-			URL:       p.URL,
-			State:     p.State,
-			CreatedAt: p.CreatedAt.UTC(),
-			Stars:     p.Repository.StargazerCount,
+		pull := publicPull(*f.PullRequest)
+		if !slices.ContainsFunc(facts.Upstream, func(p githubPull) bool { return p.URL == pull.URL }) {
+			facts.Upstream = append(facts.Upstream, pull)
 		}
-		if p.MergedAt != nil {
-			merged := p.MergedAt.UTC()
-			pull.MergedAt = &merged
-		}
-		facts.Upstream = append(facts.Upstream, pull)
 	}
 	facts.note = repositoriesNote(facts.Repositories, facts.Upstream)
 	return facts, nil
+}
+
+// isUpstream says whether a pull request went to someone else's public project; no other leaves GitHub's answer.
+func isUpstream(p graphqlPull) bool {
+	return !p.Repository.IsPrivate && !ownOwners[p.Repository.Owner.Login]
+}
+
+func publicPull(p graphqlPull) githubPull {
+	pull := githubPull{
+		Repo:      p.Repository.NameWithOwner,
+		Title:     p.Title,
+		URL:       p.URL,
+		State:     p.State,
+		CreatedAt: p.CreatedAt.UTC(),
+		Stars:     p.Repository.StargazerCount,
+	}
+	if p.MergedAt != nil {
+		merged := p.MergedAt.UTC()
+		pull.MergedAt = &merged
+	}
+	return pull
 }
 
 // publicFacts is the only way a repository leaves GitHub's answer: a private one keeps its name, description,

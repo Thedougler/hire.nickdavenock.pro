@@ -884,8 +884,46 @@ const githubAnswer = `{"data":{
   ]}}
 }}`
 
-// newFakeGitHub answers GraphQL with githubAnswer, or 500 while failing is set, counting the calls.
-func newFakeGitHub(t *testing.T, calls *atomic.Int32, failing *atomic.Bool) *httptest.Server {
+// featuredPullRequests are the pull requests the fake GitHub answers for, keyed by "owner/name#number", in the shape
+// GitHub's pullRequest lookup returns them.
+var featuredPullRequests = map[string]string{
+	"medik8s/self-node-remediation#408": `{"title":"Don't re-fence a node that already rebooted for its SNR","url":"https://github.com/medik8s/self-node-remediation/pull/408","state":"OPEN","createdAt":"2026-12-19T10:00:00+02:00","mergedAt":null,"repository":{"nameWithOwner":"medik8s/self-node-remediation","isPrivate":false,"owner":{"login":"medik8s"},"stargazerCount":123}}`,
+	"FairwindsOps/controller-utils#134": `{"title":"Keep the featured fix","url":"https://github.com/FairwindsOps/controller-utils/pull/134","state":"MERGED","createdAt":"2026-11-02T09:00:00Z","mergedAt":"2026-11-03T09:00:00Z","repository":{"nameWithOwner":"FairwindsOps/controller-utils","isPrivate":false,"owner":{"login":"FairwindsOps"},"stargazerCount":40}}`,
+}
+
+// featuredLookup matches one aliased repository.pullRequest lookup in a GraphQL query.
+var featuredLookup = regexp.MustCompile(`(\w+): repository\(owner: "([^"]+)", name: "([^"]+)"\) \{\s*pullRequest\(number: (\d+)\) \{`)
+
+// answerGitHub returns base with data.<alias> added for every featured lookup the query makes, and nothing else: as
+// GitHub does, it answers only what is asked.
+func answerGitHub(t *testing.T, query string, base string) string {
+	t.Helper()
+	var doc struct {
+		Data map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(base), &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range featuredLookup.FindAllStringSubmatch(query, -1) {
+		key := m[2] + "/" + m[3] + "#" + m[4]
+		if pr, ok := featuredPullRequests[key]; ok {
+			var v any
+			if err := json.Unmarshal([]byte(`{"pullRequest":`+pr+`}`), &v); err != nil {
+				t.Fatal(err)
+			}
+			doc.Data[m[1]] = v
+		}
+	}
+	out, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
+}
+
+// newFakeGitHubAnswering answers GraphQL with answer and its featured lookups, or 500 while failing is set, counting
+// the calls.
+func newFakeGitHubAnswering(t *testing.T, answer string, calls *atomic.Int32, failing *atomic.Bool) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
@@ -896,10 +934,22 @@ func newFakeGitHub(t *testing.T, calls *atomic.Int32, failing *atomic.Bool) *htt
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		_, _ = io.WriteString(w, githubAnswer)
+		var req struct {
+			Query string `json:"query"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Errorf("GraphQL body: %v", err)
+		}
+		_, _ = io.WriteString(w, answerGitHub(t, req.Query, answer))
 	}))
 	t.Cleanup(srv.Close)
 	return srv
+}
+
+// newFakeGitHub answers GraphQL with githubAnswer, or 500 while failing is set, counting the calls.
+func newFakeGitHub(t *testing.T, calls *atomic.Int32, failing *atomic.Bool) *httptest.Server {
+	t.Helper()
+	return newFakeGitHubAnswering(t, githubAnswer, calls, failing)
 }
 
 // newGitHubApp is a test app reading the fake GitHub, on a clock the test moves.
@@ -991,6 +1041,14 @@ func TestGitHubUpstreamPullRequests(t *testing.T) {
 			t.Errorf("%q must be dropped: own repositories, private ones and past the sixth are not upstream work", leaked)
 		}
 	}
+	// Featured pull requests may sit anywhere in upstream; this test pins only the recent six and their order.
+	recent := body.Upstream[:0]
+	for _, p := range body.Upstream {
+		if p["url"] != "https://github.com/FairwindsOps/controller-utils/pull/134" {
+			recent = append(recent, p)
+		}
+	}
+	body.Upstream = recent
 	var repos []string
 	for _, p := range body.Upstream {
 		repos = append(repos, p["repo"].(string))
@@ -1012,6 +1070,115 @@ func TestGitHubUpstreamPullRequests(t *testing.T) {
 	}
 	if body.Upstream[1]["state"] != "MERGED" || body.Upstream[1]["mergedAt"] != "2026-12-18T05:00:00Z" {
 		t.Errorf("merged pull request: %v", body.Upstream[1])
+	}
+}
+
+// upstreamCount returns how many upstream entries carry url, and the state of the last one.
+func upstreamCount(upstream []map[string]any, url string) (int, any) {
+	n, state := 0, any(nil)
+	for _, p := range upstream {
+		if p["url"] == url {
+			n++
+			state = p["state"]
+		}
+	}
+	return n, state
+}
+
+// TestGitHubFeaturedPullRequestsOutsideRecent: the recent window can hide the featured work, so the featured pull
+// requests come from GitHub by number, with their state, and the recent six stay listed.
+func TestGitHubFeaturedPullRequestsOutsideRecent(t *testing.T) {
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(githubAnswer), &doc); err != nil {
+		t.Fatal(err)
+	}
+	var recent []string
+	var nodes []any
+	for i := range 6 {
+		url := "https://github.com/up/r" + string(rune('a'+i)) + "/pull/" + string(rune('1'+i))
+		recent = append(recent, url)
+		nodes = append(nodes, map[string]any{"title": "Recent " + string(rune('a'+i)), "url": url, "state": "OPEN",
+			"createdAt": "2026-12-25T00:00:00Z", "mergedAt": nil,
+			"repository": map[string]any{"nameWithOwner": "up/r" + string(rune('a'+i)), "isPrivate": false,
+				"owner": map[string]any{"login": "up"}, "stargazerCount": 1}})
+	}
+	doc["data"].(map[string]any)["user"].(map[string]any)["pullRequests"] = map[string]any{"nodes": nodes}
+	answer, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var clock atomic.Int64
+	h := newGitHubApp(t, config{}, newFakeGitHubAnswering(t, string(answer), &atomic.Int32{}, &atomic.Bool{}).URL, &clock).siteHandler()
+	rec := get(t, h, "/api/github", nil)
+	var body struct{ Upstream []map[string]any }
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if n, state := upstreamCount(body.Upstream, "https://github.com/medik8s/self-node-remediation/pull/408"); n != 1 || state != "OPEN" {
+		t.Errorf("featured #408 outside the recent window: listed %d times, state %v; want once, OPEN", n, state)
+	}
+	if n, state := upstreamCount(body.Upstream, "https://github.com/FairwindsOps/controller-utils/pull/134"); n != 1 || state != "MERGED" {
+		t.Errorf("featured #134 outside the recent window: listed %d times, state %v; want once, MERGED", n, state)
+	}
+	for _, url := range recent {
+		if n, _ := upstreamCount(body.Upstream, url); n != 1 {
+			t.Errorf("recent %s listed %d times, want once", url, n)
+		}
+	}
+}
+
+// TestGitHubFeaturedPullRequestListedOnce: a featured pull request appears once, whether or not it is also among the
+// recent ones: #408 is both, #134 only featured.
+func TestGitHubFeaturedPullRequestListedOnce(t *testing.T) {
+	var clock atomic.Int64
+	h := newGitHubApp(t, config{}, newFakeGitHub(t, &atomic.Int32{}, &atomic.Bool{}).URL, &clock).siteHandler()
+	rec := get(t, h, "/api/github", nil)
+	var body struct{ Upstream []map[string]any }
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if n, _ := upstreamCount(body.Upstream, "https://github.com/medik8s/self-node-remediation/pull/408"); n != 1 {
+		t.Errorf("#408 is recent and featured, listed %d times, want once", n)
+	}
+	if n, state := upstreamCount(body.Upstream, "https://github.com/FairwindsOps/controller-utils/pull/134"); n != 1 || state != "MERGED" {
+		t.Errorf("featured #134 listed %d times, state %v; want once, MERGED", n, state)
+	}
+}
+
+// TestGitHubFeaturedPullRequestPartialAnswer: a featured pull request GitHub can't find, or one in a repository that
+// went private, is left out while the rest is served; a closed one keeps its state.
+func TestGitHubFeaturedPullRequestPartialAnswer(t *testing.T) {
+	const closed = `{"pullRequest":{"title":"Closed","url":"https://github.com/up/a/pull/1","state":"CLOSED","createdAt":"2026-11-02T09:00:00Z","mergedAt":null,"repository":{"nameWithOwner":"up/a","isPrivate":false,"owner":{"login":"up"},"stargazerCount":1}}}`
+	private := strings.NewReplacer("Closed", "Secret", `"isPrivate":false`, `"isPrivate":true`).Replace(closed)
+	for _, c := range []struct{ name, reboot, owners, want string }{
+		{"not found", `null`, closed, "CLOSED"},
+		{"no pull request", `{"pullRequest":null}`, closed, "CLOSED"},
+		{"private", private, `null`, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, `{"data":{"user":{"contributionsCollection":{"contributionCalendar":{"totalContributions":7}}},"featuredReboot":`+c.reboot+`,"featuredOwners":`+c.owners+`},"errors":[{"message":"Could not resolve"}]}`)
+			}))
+			t.Cleanup(srv.Close)
+			var clock atomic.Int64
+			rec := get(t, newGitHubApp(t, config{}, srv.URL, &clock).siteHandler(), "/api/github", nil)
+			var body struct {
+				Contributions struct{ Total int }
+				Upstream      []map[string]any
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != 200 || body.Contributions.Total != 7 {
+				t.Fatalf("%d %s", rec.Code, rec.Body)
+			}
+			if c.want == "" {
+				if len(body.Upstream) != 0 {
+					t.Errorf("a private pull request leaked: %v", body.Upstream)
+				}
+				return
+			}
+			if len(body.Upstream) != 1 || body.Upstream[0]["state"] != c.want {
+				t.Errorf("upstream %v, want one %s", body.Upstream, c.want)
+			}
+		})
 	}
 }
 

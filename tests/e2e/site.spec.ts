@@ -1,24 +1,8 @@
 import { randomInt } from "node:crypto";
-import { test, expect, type BrowserContext, type Page, type Route } from "@playwright/test";
+import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { person } from "../../src/data/site";
-import { GITHUB, LIVE } from "./fixtures";
-
-// The live figures and my GitHub account are queried in production; tests serve a fixed set so answers are stable.
-// The Hugging Face Hub is blocked, so the model that starts loading near the AI section fails fast and answers stay on
-// keyword matching; model.spec.ts covers the real model. WebGPU is hidden, as on CI's GPU-less browsers, so the
-// browser's language model never shows up by chance.
-async function open(page: Page, path = "/", github: (r: Route) => unknown = (r) => r.fulfill({ json: GITHUB })) {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined }));
-  await page.route("**/api/live", (r) => r.fulfill({ json: LIVE }));
-  await page.route("**/api/github", (r) => github(r));
-  await page.route("https://huggingface.co/**", (r) => r.abort());
-  await page.goto(path);
-  return errors;
-}
+import { GITHUB, open } from "./fixtures";
 
 // Waits for the page to come to rest: the trace lit up and every finite, time-driven animation and transition ended.
 // The hero's trace sentence fades in after it arrives, and axe reads half-faded text as low contrast. The header's
@@ -152,10 +136,59 @@ test("my lab shows its live reliability figures and the year's output on GitHub"
 test("projects are my pinned repositories and my pull requests upstream", async ({ page }) => {
   await open(page);
   const list = page.locator("[data-projects]");
-  await expect(list.locator("h3")).toHaveText(["hob", "medik8s/self-node-remediation"]);
-  await list.locator("summary", { hasText: "medik8s/self-node-remediation" }).click();
-  await expect(list).toContainText("Open at medik8s/self-node-remediation, a project with 150 stars, since 10 December 2026.");
-  await expect(list.getByRole("link", { name: "The pull request on GitHub" })).toHaveAttribute("href", /pull\/408$/);
+  // The featured pull requests (#408, #134) are shown in the case studies, so the list does not repeat them.
+  await expect(list.locator("h3")).toHaveText(["hob", "example/widget"]);
+  await list.locator("summary", { hasText: "example/widget" }).click();
+  await expect(list).toContainText("Merged into example/widget, a project with 12 stars, on 20 November 2026.");
+  await expect(list.getByRole("link", { name: "The pull request on GitHub" })).toHaveAttribute("href", /pull\/7$/);
+});
+
+test("the featured pull requests show their live state in their case studies", async ({ page }) => {
+  // #134 is merged in this feed, so its state can only come from /api/github; #408 keeps the fixture's OPEN state.
+  const feed = {
+    ...GITHUB,
+    upstream: GITHUB.upstream.map((u) =>
+      u.url.endsWith("/pull/134") ? { ...u, state: "MERGED", mergedAt: "2026-12-18T00:00:00Z" } : u,
+    ),
+  };
+  await open(page, "/", (r) => r.fulfill({ json: feed }));
+  const pr408 = page.locator("#work article").filter({ has: page.locator('a[href$="pull/408"]') });
+  await expect(pr408, "the case study that links #408").toHaveCount(1);
+  await expect(pr408).toContainText(/\bopen\b/i);
+  const pr134 = page.locator('#work li:has(a[href$="pull/134"])');
+  await expect(pr134, "the example that links #134").toHaveCount(1);
+  await expect(pr134).toContainText(/\bmerged\b/i);
+});
+
+test("a delayed feed moves nothing in the curated work section, and the featured pull requests stay out of the list", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let release!: () => void;
+  const feed = new Promise<void>((resolve) => (release = resolve));
+  await open(page, "/", async (r) => {
+    await feed;
+    await r.fulfill({ json: GITHUB });
+  });
+  const articles = page.locator("#work article");
+  await expect(articles).toHaveCount(3);
+  const measure = () =>
+    page.evaluate(() => {
+      const top = document.querySelector("#work")!.getBoundingClientRect().top;
+      const items = [...document.querySelectorAll("#work article")];
+      return {
+        hrefs: items.map((a) => a.querySelector("a")?.getAttribute("href") ?? ""),
+        tops: items.map((a) => a.querySelector("h2, h3, h4")!.getBoundingClientRect().top - top),
+      };
+    });
+  const before = await measure();
+  release();
+  await expect(page.locator('#work li:has(a[href$="pull/134"])')).toContainText(/\bopen\b/i);
+  await expect(page.locator("[data-projects] h3")).toHaveText(["hob", "example/widget"]);
+  const after = await measure();
+  expect(after.hrefs).toEqual(before.hrefs);
+  const drift = after.tops.map((t, i) => Math.abs(t - before.tops[i]));
+  expect(Math.max(...drift)).toBeLessThanOrEqual(1);
+  await expect(page.locator('[data-projects] a[href$="pull/408"]')).toHaveCount(0);
+  await expect(page.locator('[data-projects] a[href$="pull/134"]')).toHaveCount(0);
 });
 
 test("the live figures stay hidden when the cluster can't be reached", async ({ page }) => {

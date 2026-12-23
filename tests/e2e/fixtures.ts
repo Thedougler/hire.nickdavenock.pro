@@ -1,3 +1,5 @@
+import type { Page, Route } from "@playwright/test";
+
 // What /api/live and /api/github answer in production, frozen so every browser test sees the same page.
 export const LIVE = {
   machines_online: 4, machines_expected: 4, pods_running: 212, workloads: 87,
@@ -17,6 +19,24 @@ export const GITHUB = {
     { owner: "hobvtt", name: "hob", description: "A ridiculously adaptable virtual tabletop.", language: "TypeScript", pushedAt: "2026-12-21T01:00:00Z", private: false, url: "https://github.com/hobvtt/hob", summary: "An infinitely extendable, self-hosted virtual tabletop for people who take make-believe seriously." },
   ],
   upstream: [
-    { repo: "medik8s/self-node-remediation", title: "Don't fence a node again right after it recovers", url: "https://github.com/medik8s/self-node-remediation/pull/408", state: "OPEN", createdAt: "2026-12-10T00:00:00Z", mergedAt: null, stars: 150 },
+    { repo: "medik8s/self-node-remediation", title: "Don't re-fence a node that already rebooted for its SNR", url: "https://github.com/medik8s/self-node-remediation/pull/408", state: "OPEN", createdAt: "2026-12-10T00:00:00Z", mergedAt: null, stars: 150 },
+    { repo: "FairwindsOps/controller-utils", title: "Keep a controller's probe timeouts when its chart renders", url: "https://github.com/FairwindsOps/controller-utils/pull/134", state: "OPEN", createdAt: "2026-11-02T00:00:00Z", mergedAt: null, stars: 80 },
+    { repo: "example/widget", title: "Add a dark-mode toggle", url: "https://github.com/example/widget/pull/7", state: "MERGED", createdAt: "2026-11-15T00:00:00Z", mergedAt: "2026-11-20T00:00:00Z", stars: 12 },
   ],
 };
+
+// The live figures and my GitHub account are queried in production; tests serve a fixed set so answers are stable.
+// The Hugging Face Hub is blocked, so the model that starts loading near the AI section fails fast and answers stay on
+// keyword matching; model.spec.ts covers the real model. WebGPU is hidden, as on CI's GPU-less browsers, so the
+// browser's language model never shows up by chance.
+export async function open(page: Page, path = "/", github: (r: Route) => unknown = (r) => r.fulfill({ json: GITHUB })) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined }));
+  await page.route("**/api/live", (r) => r.fulfill({ json: LIVE }));
+  await page.route("**/api/github", (r) => github(r));
+  await page.route("https://huggingface.co/**", (r) => r.abort());
+  await page.goto(path);
+  return errors;
+}

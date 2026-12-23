@@ -13,8 +13,9 @@ export type Repo = {
   summary?: string; // the README's first paragraph, public repositories only
 };
 
-// A pull request of mine to someone else's public project.
-export type Upstream = { repo: string; title: string; url: string; state: "OPEN" | "MERGED"; createdAt: string; mergedAt: string | null; stars: number };
+// A pull request of mine to someone else's public project: a recent one, or one the case studies feature (site.ts),
+// which alone can be closed.
+export type Upstream = { repo: string; title: string; url: string; state: "OPEN" | "MERGED" | "CLOSED"; createdAt: string; mergedAt: string | null; stars: number };
 
 export type GitHubFacts = {
   at: string;

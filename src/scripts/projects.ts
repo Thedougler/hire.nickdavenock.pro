@@ -1,5 +1,6 @@
-// Draws the projects list from GitHub: my pinned repositories (name, description, and, opened, the README's first
-// paragraph, the language and the link), then my pull requests to other people's projects. Text goes in with
+// Fills the projects section from GitHub. The pull requests my case studies feature get their current state beside
+// their link. The list below them has my pinned repositories (name, description, and, opened, the README's first
+// paragraph, the language and the link), then my other pull requests to other people's projects. Text goes in with
 // textContent; the list stays hidden when there is nothing to show.
 import type { Repo, Upstream } from "./github";
 
@@ -22,11 +23,33 @@ export function projectMeta(repo: Pick<Repo, "language" | "pushedAt">): string {
   return `${text[0].toUpperCase()}${text.slice(1)}.`;
 }
 
-// "Merged into medik8s/self-node-remediation on 2 December 2026." or "Open at …, since …". Stars when there are some.
+const when = (iso: string | null) => (iso && !Number.isNaN(Date.parse(iso)) ? day.format(new Date(iso)) : "");
+
+// "Open since 10 December 2026", "Merged on …" or "Closed without merging": short, so it fits the one line the page
+// keeps free for it.
+export function pullState(pr: Pick<Upstream, "state" | "createdAt" | "mergedAt">): string {
+  if (pr.state === "CLOSED") return "Closed without merging";
+  if (pr.state === "MERGED") return when(pr.mergedAt) ? `Merged on ${when(pr.mergedAt)}` : "Merged";
+  return when(pr.createdAt) ? `Open since ${when(pr.createdAt)}` : "Open";
+}
+
+// Writes each featured pull request's state into its slot (data-pull-state holds the URL) and returns the pull requests
+// without a slot, which are the ones left for the list.
+export function showPullStates(slots: Iterable<HTMLElement>, upstream: Upstream[]): Upstream[] {
+  const byUrl = new Map([...slots].map((slot) => [slot.dataset.pullState, slot]));
+  return upstream.filter((pr) => {
+    const slot = byUrl.get(pr.url);
+    if (slot) slot.textContent = pullState(pr);
+    return !slot;
+  });
+}
+
+// "Merged into medik8s/self-node-remediation on 2 December 2026." "Closed without merging at …." or
+// "Open at …, since …". Stars when there are some.
 export function upstreamMeta(pr: Pick<Upstream, "repo" | "state" | "createdAt" | "mergedAt" | "stars">): string {
-  const when = (iso: string | null) => (iso && !Number.isNaN(Date.parse(iso)) ? day.format(new Date(iso)) : "");
   const stars = pr.stars > 0 ? `, a project with ${new Intl.NumberFormat("en-GB").format(pr.stars)} stars` : "";
   if (pr.state === "MERGED") return `Merged into ${pr.repo}${stars}${when(pr.mergedAt) ? `, on ${when(pr.mergedAt)}` : ""}.`;
+  if (pr.state === "CLOSED") return `Closed without merging at ${pr.repo}${stars}.`;
   return `Open at ${pr.repo}${stars}${when(pr.createdAt) ? `, since ${when(pr.createdAt)}` : ""}.`;
 }
 
