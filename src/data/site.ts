@@ -72,17 +72,22 @@ export const capabilities = [
   },
 ];
 
-// The path this page's request took, drawn live in the hero.
-export const requestPath = [
+// The path a request takes from the internet, drawn in the homelab section. Each body holds for any visit, so it also
+// stands without a trace. The hops only a Cloudflare visit uses carry one more sentence for each kind of visit, and
+// src/scripts/trace.ts puts the right one first once the trace is in ({edge} is the data centre's code).
+type Hop = { id: string; name: string; body: string; visit?: { cloudflare: string; direct: string } };
+export const requestPath: Hop[] = [
   {
     id: "edge",
     name: "Cloudflare edge",
-    body: "Your browser reached the Cloudflare data centre nearest you. My home network's address is never published, and no port is open at home.",
+    body: "Public visits enter here, so my home network's address is never published and no port is open at home.",
+    visit: { cloudflare: "Your browser reached Cloudflare's {edge} data centre.", direct: "Not used on this visit." },
   },
   {
     id: "tunnel",
     name: "Cloudflare Tunnel",
     body: "Two cloudflared pods in the cluster dial out to Cloudflare and hold the connection open. Inside the cluster, the only place they can reach is the gateway.",
+    visit: { cloudflare: "Your request came through this tunnel.", direct: "Not used on this visit." },
   },
   {
     id: "gateway",
@@ -92,7 +97,7 @@ export const requestPath = [
   {
     id: "pod",
     name: "This site's pod",
-    body: "A Go binary holding the whole site in memory, precompressed. Two replicas on different machines, non-root, read-only, and with no route to the internet.",
+    body: "A Go binary holding the whole site in memory, precompressed. Two replicas on different machines, non-root and read-only. Its outbound calls go only to the GitHub and Context7 APIs and the cluster's own services.",
   },
 ];
 

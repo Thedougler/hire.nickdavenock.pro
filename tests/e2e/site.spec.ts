@@ -100,6 +100,45 @@ test("the live trace names the pod that answered, in the hero and along the rout
   await expect(route.locator("[data-timing]")).toContainText("The server answered in");
 });
 
+test("on a Cloudflare visit the edge panel names the data centre the trace reports", async ({ page }) => {
+  await page.route("**/api/trace", (r) => r.fulfill({ json: { pod: "portfolio-7d9f", edge: "YVR", nodes: 4, serverMicros: 42 } }));
+  await open(page);
+  const route = page.locator("[data-route]");
+  await route.scrollIntoViewIfNeeded();
+  await expect(route).toHaveAttribute("data-state", "live");
+  const edgePanel = page.locator("#hop-panel-edge");
+  await expect(edgePanel).toBeVisible();
+  await expect(edgePanel).toContainText("YVR");
+});
+
+test("on a direct visit no route panel says the request went through Cloudflare", async ({ page }) => {
+  await page.route("**/api/trace", (r) => r.fulfill({ json: { pod: "portfolio-7d9f", edge: null, nodes: 4, serverMicros: 42 } }));
+  await open(page);
+  const route = page.locator("[data-route]");
+  await route.scrollIntoViewIfNeeded();
+  await expect(route).toHaveAttribute("data-state", "live");
+  await expect(route.locator('[data-value="edge"]')).toHaveText("Not used");
+  const throughCloudflare = /your (browser|request) (reached|passed|went|travelled|came)/i;
+  await expect(page.locator("#hop-panel-edge")).not.toContainText(throughCloudflare);
+  await expect(page.locator("#hop-panel-tunnel")).not.toContainText(throughCloudflare);
+});
+
+test("without a trace the route says it is a generic example, not this visit's path", async ({ page }) => {
+  await page.route("**/api/trace", (r) => r.fulfill({ status: 503, json: { message: "The trace is unavailable." } }));
+  const traced = page.waitForResponse("**/api/trace");
+  await open(page);
+  await traced;
+  await expect(page.locator("[data-trace] [data-waiting]")).toBeVisible();
+  await expect(page.locator("[data-trace]")).toContainText("This page comes from a Kubernetes cluster in my home.");
+  const route = page.locator("[data-route]");
+  await route.scrollIntoViewIfNeeded();
+  const values = route.locator("[data-value]");
+  expect(await values.count()).toBeGreaterThan(0);
+  for (const value of await values.all()) await expect(value).toHaveText("");
+  await expect(route).toContainText(/example/i, { useInnerText: true });
+  await expect(page.locator("#hop-panel-edge")).not.toContainText("Your browser reached");
+});
+
 test("my lab shows its live reliability figures and the year's output on GitHub", async ({ page }) => {
   await open(page);
   const stats = page.locator("[data-stats]");
@@ -205,9 +244,34 @@ test("the request path explorer works from the keyboard", async ({ page }) => {
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("tab", { name: /Cloudflare Tunnel/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tabpanel", { name: /Cloudflare Tunnel/ })).toBeVisible();
-  await page.keyboard.press("End");
-  await expect(page.getByRole("tab", { name: /This site's pod/ })).toBeFocused();
+  for (const [key, hop] of [["End", "pod"], ["ArrowRight", "edge"], ["ArrowLeft", "pod"], ["ArrowUp", "gateway"], ["Home", "edge"]]) {
+    await page.keyboard.press(key);
+    await expect(page.locator(`#hop-${hop}`), key).toBeFocused();
+    await expect(page.locator('[data-route] [aria-selected="true"]')).toHaveId(`hop-${hop}`);
+    await expect(page.locator("[data-route] [role=tabpanel]:visible")).toHaveId(`hop-panel-${hop}`);
+  }
 });
+
+for (const [visit, edge, lit] of [["Cloudflare", "YVR", ["edge", "tunnel", "gateway", "pod"]], ["direct", null, ["gateway", "pod"]]] as const) {
+  test(`with reduced motion, a ${visit} visit lights only the hops it used, at once`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("**/api/trace", (r) => r.fulfill({ json: { pod: "portfolio-7d9f", edge, nodes: 4, serverMicros: 42 } }));
+    await open(page);
+    const route = page.locator("[data-route]");
+    await route.scrollIntoViewIfNeeded();
+    await expect(route).toHaveAttribute("data-state", "live");
+    await settled(page);
+    const green = await route.locator(".origin .led").evaluate((el) => getComputedStyle(el).backgroundColor);
+    const hops = await route.getByRole("tab").evaluateAll((tabs) =>
+      tabs.map((tab) => {
+        const led = getComputedStyle(tab.querySelector(".led")!);
+        return { id: tab.id.replace("hop-", ""), colour: led.backgroundColor, seconds: parseFloat(led.animationDuration) };
+      }),
+    );
+    expect(hops.filter((h) => h.colour === green).map((h) => h.id)).toEqual(lit);
+    expect(Math.max(...hops.map((h) => h.seconds))).toBeLessThanOrEqual(0.001);
+  });
+}
 
 test("the lookup answers from live data, word for word, and says when no figure answers", async ({ page }) => {
   await open(page);

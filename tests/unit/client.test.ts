@@ -12,7 +12,7 @@ import { projectMeta, renderProjects, upstreamMeta } from "../../src/scripts/pro
 describe("trace", () => {
   it("labels each hop of a Cloudflare request and times it", () => {
     const t = { pod: "portfolio-7d9f", edge: "YVR", nodes: 4, serverMicros: 42, roundTripMs: 83.6 };
-    expect(hopValues(t)).toEqual({ edge: "YVR", tunnel: "", pod: "portfolio-7d9f" });
+    expect(hopValues(t)).toEqual({ edge: "YVR", tunnel: "Used", pod: "portfolio-7d9f" });
     expect(timing(t)).toBe("The server answered in 42 µs; the round trip took 84 ms.");
   });
   it("marks Cloudflare unused for a LAN request and switches to milliseconds", () => {
@@ -29,7 +29,7 @@ describe("trace", () => {
 describe("the hero's trace sentence", () => {
   // The same slots as Hero.astro.
   const served = () => {
-    document.body.innerHTML = `<p data-trace><span data-waiting>Stand-in.</span><span data-arrived hidden>Reached pod <strong data-value="pod"></strong> in my cluster<span data-via>, through Cloudflare in <strong data-value="edge"></strong>,</span> in <strong data-value="rtt"></strong>.</span></p>`;
+    document.body.innerHTML = `<p data-trace><span data-waiting>Stand-in.</span><span data-arrived hidden>Reached pod <strong data-value="pod"></strong> in my cluster<span data-via>, through Cloudflare in <strong data-value="edge"></strong>,</span> in <strong data-value="rtt"></strong> round trip.</span></p>`;
     return document.querySelector<HTMLElement>("[data-trace]")!;
   };
   const shown = (root: HTMLElement) =>
@@ -44,7 +44,7 @@ describe("the hero's trace sentence", () => {
     await initServed(root, async () => trace({ pod: "<img src=x>" }));
     expect(root.dataset.state).toBe("live");
     expect(root.querySelector("[data-waiting]")!.hasAttribute("hidden")).toBe(true);
-    expect(root.querySelector("[data-arrived]")!.textContent).toBe("Reached pod <img src=x> in my cluster, through Cloudflare in YVR, in 84 ms.");
+    expect(root.querySelector("[data-arrived]")!.textContent).toBe("Reached pod <img src=x> in my cluster, through Cloudflare in YVR, in 84 ms round trip.");
     expect(root.querySelector("img")).toBeNull();
   });
   it("leaves Cloudflare out of a LAN visit", async () => {

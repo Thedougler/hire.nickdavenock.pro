@@ -23,14 +23,15 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
       ))}
     </dl>
 
-    <h3 class="path-title">How your request got here</h3>
+    <!-- As built, the route is a generic example and says so. The trace makes it this visit's (src/scripts/trace.ts). -->
+    <h3 class="path-title">How a request gets here</h3>
     <div class="route" data-route data-reveal>
       <div class="track">
         <div class="origin" aria-hidden="true">
           <span class="led" data-up></span>
           <span class="hop-name">You</span>
         </div>
-        <div class="hops" role="tablist" aria-label="The path your request took, from your browser to this page">
+        <div class="hops" role="tablist" aria-label="The path from a browser to this page">
           {requestPath.map((hop, i) => (
             <button
               class="hop"
@@ -40,6 +41,7 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
               aria-selected={i === 0 ? "true" : "false"}
               tabindex={i === 0 ? 0 : -1}
               style={`--i: ${i}`}
+              data-cloudflare={hop.visit ? "" : undefined}
             >
               <span class="led"></span>
               <span class="hop-name">{hop.name}</span>
@@ -51,10 +53,11 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
       <div class="panels">
         {requestPath.map((hop, i) => (
           <p class="panel" role="tabpanel" id={`hop-panel-${hop.id}`} aria-labelledby={`hop-${hop.id}`} tabindex="0" hidden={i !== 0}>
+            {hop.visit && <span data-visit data-cloudflare={hop.visit.cloudflare} data-direct={hop.visit.direct}></span>}
             {hop.body}
           </p>
         ))}
-        <p class="timing" data-timing></p>
+        <p class="timing" data-timing>This is an example of the usual path, not a trace of your visit.</p>
       </div>
     </div>
 
@@ -95,8 +98,8 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
   .path-title { margin: var(--space-xl) 0 var(--space-l); }
 
   /* The route: a line from you to the pod, one LED per hop. When the trace has arrived and the route is on screen
-     (data-state="live"), the line fills hop by hop, each LED blinks amber as the request passes and settles green, and
-     the server's figures appear. Phones run it down the page; wide screens run it across, like the pipeline below. */
+     (data-state="live"), the line fills hop by hop, and each LED blinks amber as the request passes and settles green.
+     Phones run it down the page; wide screens run it across, like the pipeline below. */
   .route { --led: 0.625rem; --step: 260ms; --row: 3.5rem; }
   .track, .hops { display: grid; }
   .origin, .hop {
@@ -129,12 +132,14 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
   }
   .route[data-state="live"] .hop .led { animation: link 420ms var(--ease-out) calc((var(--i) + 1) * var(--step)) both; }
   .route[data-state="live"] .hop-value { opacity: 1; transition: opacity 300ms calc((var(--i) + 1) * var(--step)); }
+  /* A direct visit skipped the Cloudflare hops: they stay dark, as does the line through them, up to the gateway. */
+  .route[data-via="direct"] .hop[data-cloudflare] .led { animation: none; }
+  .route[data-via="direct"] .hop:is([data-cloudflare], [data-cloudflare] + .hop)::before { background-image: none; }
 
   .panels { display: grid; gap: var(--space-s); margin-top: var(--space-s); }
   .panel { min-height: 3lh; max-width: 60ch; color: var(--muted); animation: fade 200ms var(--ease-out); }
   .panel:focus-visible { outline-offset: 6px; }
-  .timing { min-height: 1lh; color: var(--muted); font-size: var(--step--1); font-variant-numeric: tabular-nums; opacity: 0; }
-  .route[data-state="live"] .timing { opacity: 1; transition: opacity 400ms calc(5 * var(--step)); }
+  .timing { min-height: 1lh; color: var(--muted); font-size: var(--step--1); font-variant-numeric: tabular-nums; }
 
   @media (min-width: 56rem) {
     /* Six equal columns, You and five hops, so each stretch of line is exactly one column wide. */

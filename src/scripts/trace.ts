@@ -1,6 +1,7 @@
 // The live request trace: what the server saw of this visit, as /api/trace reports it. Fetched once per page and
 // shown twice: the hero says it in one sentence (initServed), and the homelab's route shows it hop by hop as an
-// accessible tab list (initRoute; arrow keys move between hops), lighting up once the route scrolls into view.
+// accessible tab list (initRoute; arrow keys move between hops), lighting up once the route scrolls into view. Without
+// a trace both keep the text they were built with, which claims nothing about this visit.
 export type Trace = {
   pod: string;
   edge: string | null; // Cloudflare data-centre code from the CF-Ray header, null off Cloudflare
@@ -30,9 +31,10 @@ export function sharedTrace(): Promise<Trace | null> {
   return shared;
 }
 
-// What each hop shows once the trace arrives. A visit from the LAN skips Cloudflare entirely.
+// What each hop shows once the trace arrives. A visit from the LAN skips Cloudflare entirely; one through Cloudflare
+// always came down the tunnel, the only way from there to the cluster.
 export function hopValues(t: Trace): Record<"edge" | "tunnel" | "pod", string> {
-  return { edge: t.edge ?? "Not used", tunnel: t.edge ? "" : "Not used", pod: t.pod };
+  return { edge: t.edge ?? "Not used", tunnel: t.edge ? "Used" : "Not used", pod: t.pod };
 }
 
 export function timing(t: Trace): string {
@@ -99,10 +101,16 @@ export function initRoute(
     });
   });
 
-  return Promise.all([load(), seen]).then(([t]) => {
+  // The text is right as soon as the trace is in, for a screen reader that never scrolls; only the lights wait.
+  return load().then(async (t) => {
     if (!t) return;
     fill(root, hopValues(t));
+    for (const el of root.querySelectorAll<HTMLElement>("[data-visit]")) {
+      el.textContent = t.edge ? el.dataset.cloudflare!.replace("{edge}", () => t.edge!) : el.dataset.direct!;
+    }
     root.querySelector<HTMLElement>("[data-timing]")!.textContent = timing(t);
+    root.dataset.via = t.edge ? "cloudflare" : "direct";
+    await seen;
     root.dataset.state = "live";
   });
 }

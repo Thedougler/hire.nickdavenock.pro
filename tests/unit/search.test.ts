@@ -3,6 +3,7 @@ import {
   EXAMPLES, KeywordIndex, answerFrom, cosine, githubPassages, livePassages, lookupSource, pagePassages, semanticRank, sourceState, tokenize,
   type Passage, type Source, type SourceState,
 } from "../../src/scripts/ask/search";
+import { requestPath } from "../../src/data/site";
 import type { GitHubFacts } from "../../src/scripts/github";
 
 // What /api/live and /api/github answer, frozen: the passages are built from these exactly as the page builds them.
@@ -129,7 +130,8 @@ describe("tokenize", () => {
 describe("the page's copy", () => {
   // The language models read it, and it is public: no internal addresses, LAN or tailnet names, or machine names.
   const forbidden = [/\b10\.\d+\.\d+\.\d+\b/, /\b192\.168\./, /\.lan\b/, /ts\.net/, /***REMOVED***/i, /***REMOVED***/i, /onward\.today/i, /\b(***REMOVED***|***REMOVED***|***REMOVED***|***REMOVED***|***REMOVED***|***REMOVED***|***REMOVED***)\b/i];
-  it.each(pagePassages().map((p) => [p.id, p.text]))("%s is public-safe", (_, text) => {
+  const visits = requestPath.flatMap((h) => (h.visit ? [[`${h.id} visit`, `${h.visit.cloudflare} ${h.visit.direct}`]] : []));
+  it.each([...pagePassages().map((p) => [p.id, p.text]), ...visits])("%s is public-safe", (_, text) => {
     for (const re of forbidden) expect(text).not.toMatch(re);
   });
 });
