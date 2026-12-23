@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"html"
 	"io"
 	"log/slog"
@@ -91,6 +93,37 @@ func TestStaticServing(t *testing.T) {
 			}
 			if rec.Header().Get("Content-Security-Policy") == "" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
 				t.Error("security headers missing")
+			}
+		})
+	}
+}
+
+// The smoke check makes no outbound call, so this is what stops an image that can't verify GitHub or Context7.
+func TestSmokeNeedsCACertificates(t *testing.T) {
+	ca := httptest.NewTLSServer(http.NotFoundHandler())
+	defer ca.Close()
+	bundle := x509.NewCertPool()
+	bundle.AddCert(ca.Certificate())
+	unreadable := errors.New("open /etc/ssl/certs/ca-certificates.crt: permission denied")
+
+	cases := []struct {
+		name  string
+		roots *x509.CertPool
+		err   error
+		want  string // empty when the check passes
+	}{
+		{"a bundle", bundle, nil, ""},
+		{"no bundle, as on scratch", x509.NewCertPool(), nil, "CA bundle missing: the image has no root certificates, so HTTPS to GitHub and Context7 would fail"},
+		{"a bundle it can't read", nil, unreadable, "CA bundle unreadable: open /etc/ssl/certs/ca-certificates.crt: permission denied"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := ""
+			if err := checkRoots(c.roots, c.err); err != nil {
+				got = err.Error()
+			}
+			if got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
 			}
 		})
 	}

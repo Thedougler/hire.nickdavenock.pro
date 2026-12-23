@@ -4,7 +4,8 @@
 #
 #   build  runs the project's own `test` and `build` tasks, with the Node and Go that mise.toml pins: the site,
 #          precompressed, embedded in the server.
-#   final  a scratch image holding one static binary, run as a non-root user.
+#   final  distroless static, which has the CA certificates that HTTPS to GitHub and Context7 needs, plus one static
+#          binary, run as a non-root user. Renovate updates its digest.
 #   smoke  runs the binary's own -smoke check inside the final image.
 
 FROM docker.io/library/buildpack-deps:trixie@sha256:9ee2912b56201d736f585ef31f2ded84cd003b072c500d771d754d02c7f66dcc AS build
@@ -23,7 +24,8 @@ RUN mkdir /precompressed && cp node_modules/onnxruntime-web/dist/ort-wasm-simd-t
 COPY . .
 RUN mise run test && mise run build
 
-FROM scratch AS final
+# Context7: /googlecontainertools/distroless, "static-debian13 nonroot tag contents"
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS final
 LABEL org.opencontainers.image.title="portfolio" \
       org.opencontainers.image.description="Nick Davenock's portfolio site, hire.nickdavenock.pro" \
       org.opencontainers.image.licenses="NONE"

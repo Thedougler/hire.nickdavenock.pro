@@ -55,7 +55,7 @@ sources = [
   "package-lock.json", "server/*.go", "!server/*_test.go", "server/go.*",
 ]
 outputs = ["server/dist/index.html", "server/portfolio"]
-# A static binary: the image has nothing else in it.
+# A static binary: the image has no C library.
 run = [
   "npm run build",
   "rm -rf server/dist && cp -r dist server/dist",

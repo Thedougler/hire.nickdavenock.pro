@@ -62,6 +62,9 @@ BuildKit, and the build runs the unit tests and the binary's `-smoke` check befo
 publishes a release tag. Flux image automation in homelab-ops then pins its digest and rolls it out. Each open pull
 request also gets a preview on the LAN and tailnet.
 
+The image is `gcr.io/distroless/static-debian13:nonroot` plus the binary. The base brings the CA certificates that the
+server's HTTPS calls to GitHub and Context7 need, and Renovate keeps its digest current.
+
 The internet reaches the site through a Cloudflare Tunnel; the LAN and the tailnet reach the same name directly through
 split DNS. Behind the tunnel every request arrives from the cloudflared pods, so the server reads the visitor's address
 from `Cf-Connecting-Ip`.
