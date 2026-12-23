@@ -9,7 +9,7 @@
 #   smoke  runs the binary's own -smoke check inside the final image.
 
 FROM docker.io/library/buildpack-deps:trixie@sha256:9ee2912b56201d736f585ef31f2ded84cd003b072c500d771d754d02c7f66dcc AS build
-COPY --from=ghcr.io/jdx/mise:2026.12.15@sha256:a91c955b883f6ea1f24d595685e2e5d5b59e5c664b90fa9145f309e596ce16e2 /usr/local/bin/mise /usr/local/bin/mise
+COPY --from=ghcr.io/jdx/mise:2026.12.16@sha256:56408e625c655ac0a9ae581fbfc88f986ac84c2493baa4ece90601d526d872e9 /usr/local/bin/mise /usr/local/bin/mise
 ENV CI=true MISE_YES=1 MISE_TRUSTED_CONFIG_PATHS=/src
 WORKDIR /src
 # The tools and packages are a layer of their own, rebuilt only when what pins them changes.
