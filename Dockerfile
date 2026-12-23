@@ -15,6 +15,11 @@ WORKDIR /src
 COPY mise.toml package.json package-lock.json ./
 COPY server/go.mod server/go.sum server/
 RUN mise run setup:deps
+# So is the largest file's best compression, which takes minutes (scripts/precompress.mjs).
+ENV BROTLI_QUALITY=11 PRECOMPRESSED=/precompressed
+COPY scripts/precompress.mjs scripts/
+RUN mkdir /precompressed && cp node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm /precompressed/ \
+  && PRECOMPRESSED='' mise exec -- node scripts/precompress.mjs /precompressed
 COPY . .
 RUN mise run test && mise run build
 
