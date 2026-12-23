@@ -1,0 +1,18 @@
+# What Prettier leaves alone, on top of what the root .gitignore lists. It reads no .gitignore in a subfolder.
+# Context7: /prettier/prettier, "ignore files with .prettierignore"
+
+# markdownlint checks and fixes Markdown (`ci:markdown`, `fmt:markdown`).
+*.md
+
+# The prose rules `setup:vale` downloads.
+.vale/
+
+# repo-template's files. Reformatted here, they would conflict with its next update.
+.claude/
+.config/
+.copier-answers.yml
+.devcontainer/
+.github/
+.markdownlint-cli2.jsonc
+.omp/
+lefthook.yml

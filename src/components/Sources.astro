@@ -2,23 +2,44 @@
 // What an answer in the AI section runs on: each service's mark and name, in one quiet row.
 import { logos, type LogoId } from "./logos";
 
-interface Props { items: LogoId[] }
+interface Props {
+  items: LogoId[];
+}
 const { items } = Astro.props;
 ---
+
 <ul class="sources" aria-label="Powered by">
   {items.map((id) => {
     const logo = logos[id];
-    return (
-      <li>
-        <svg viewBox={logo.viewBox} aria-hidden="true" focusable="false"><path d={logo.d} fill-rule={logo.evenodd ? "evenodd" : undefined} /></svg>
-        {logo.name}
-      </li>
-    );
+    return <li>
+      <svg viewBox={logo.viewBox} aria-hidden="true" focusable="false">
+        <path d={logo.d} fill-rule={logo.evenodd ? "evenodd" : undefined} />
+      </svg>
+      {logo.name}
+    </li>;
   })}
 </ul>
 
 <style>
-  .sources { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; list-style: none; margin: 0; padding: 0; color: var(--muted); font-size: var(--step--1); }
-  li { display: inline-flex; align-items: center; gap: 0.45em; }
-  svg { width: 1.15em; height: 1.15em; fill: currentColor; flex: none; }
+  .sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    color: var(--muted);
+    font-size: var(--step--1);
+  }
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+  }
+  svg {
+    width: 1.15em;
+    height: 1.15em;
+    fill: currentColor;
+    flex: none;
+  }
 </style>

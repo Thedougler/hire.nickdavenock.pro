@@ -45,6 +45,7 @@ Each check is a `ci:<name>` task in `mise.toml` that lists the files it reads. C
 the checks a change touches:
 
 ```sh
+mise run fmt          # fix the formatting, which ci:format checks
 mise run ci           # every check
 mise run test         # Vitest and go test -race
 mise run e2e          # Playwright at phone and desktop sizes: behaviour, axe accessibility, visual regression

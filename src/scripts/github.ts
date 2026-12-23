@@ -15,7 +15,15 @@ export type Repo = {
 
 // A pull request of mine to someone else's public project: a recent one, or one the case studies feature (site.ts),
 // which alone can be closed.
-export type Upstream = { repo: string; title: string; url: string; state: "OPEN" | "MERGED" | "CLOSED"; createdAt: string; mergedAt: string | null; stars: number };
+export type Upstream = {
+  repo: string;
+  title: string;
+  url: string;
+  state: "OPEN" | "MERGED" | "CLOSED";
+  createdAt: string;
+  mergedAt: string | null;
+  stars: number;
+};
 
 export type GitHubFacts = {
   at: string;
@@ -32,8 +40,10 @@ const whole = new Intl.NumberFormat("en-GB");
 export function githubStats(g: GitHubFacts): Stat[] {
   const c = g.contributions;
   const out: Stat[] = [];
-  if (c.commits > 0) out.push({ id: "commits", value: whole.format(c.commits), label: "commits in the last year, with my agents" });
-  if (c.pullRequests > 0) out.push({ id: "pull-requests", value: whole.format(c.pullRequests), label: "pull requests in the last year" });
+  if (c.commits > 0)
+    out.push({ id: "commits", value: whole.format(c.commits), label: "commits in the last year, with my agents" });
+  if (c.pullRequests > 0)
+    out.push({ id: "pull-requests", value: whole.format(c.pullRequests), label: "pull requests in the last year" });
   return out;
 }
 

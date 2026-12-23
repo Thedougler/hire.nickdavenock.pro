@@ -1,6 +1,7 @@
 ---
 import { person } from "../data/site";
 ---
+
 <header class="site-header" data-header>
   <div class="wrap bar">
     <a class="wordmark" href="#top">{person.name}</a>
@@ -20,26 +21,74 @@ import { person } from "../data/site";
   /* At the top the hero's name is the headline, so the bar shows its own name and its rule only once that has scrolled
      under it (data-past, set below): a short fade on its own clock, smooth however the page is scrolled. */
   .site-header {
-    position: sticky; top: 0; z-index: 5;
+    position: sticky;
+    top: 0;
+    z-index: 5;
     background: color-mix(in oklab, var(--bg) 80%, transparent);
     backdrop-filter: saturate(1.4) blur(14px);
     border-bottom: 1px solid transparent;
     transition: border-color 250ms var(--ease-out);
   }
-  .site-header[data-past] { border-bottom-color: var(--line); }
-  .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); min-height: 3.25rem; }
-  .wordmark {
-    font-weight: 650; letter-spacing: -0.02em; text-decoration: none; white-space: nowrap;
-    opacity: 0; visibility: hidden; transition: opacity 250ms var(--ease-out), visibility 0s 250ms;
+  .site-header[data-past] {
+    border-bottom-color: var(--line);
   }
-  .site-header[data-past] .wordmark { opacity: 1; visibility: visible; transition: opacity 250ms var(--ease-out), visibility 0s; }
-  ul { display: flex; gap: clamp(0.85rem, 3vw, 1.75rem); list-style: none; margin: 0; padding: 0; }
-  nav a { text-decoration: none; color: var(--muted); font-size: var(--step--1); transition: color 150ms; }
-  nav a:hover { color: var(--ink); }
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-s);
+    min-height: 3.25rem;
+  }
+  .wordmark {
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 250ms var(--ease-out),
+      visibility 0s 250ms;
+  }
+  .site-header[data-past] .wordmark {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 250ms var(--ease-out),
+      visibility 0s;
+  }
+  ul {
+    display: flex;
+    gap: clamp(0.85rem, 3vw, 1.75rem);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  nav a {
+    text-decoration: none;
+    color: var(--muted);
+    font-size: var(--step--1);
+    transition: color 150ms;
+  }
+  nav a:hover {
+    color: var(--ink);
+  }
   /* Narrow screens keep the links that matter most, Contact and the live dashboard, dropping the others in turn. */
-  @media (max-width: 30rem) { nav li:nth-child(3) { display: none; } }
-  @media (max-width: 26rem) { nav li:nth-child(2) { display: none; } }
-  @media (max-width: 24rem) { nav li:first-child { display: none; } }
+  @media (max-width: 30rem) {
+    nav li:nth-child(3) {
+      display: none;
+    }
+  }
+  @media (max-width: 26rem) {
+    nav li:nth-child(2) {
+      display: none;
+    }
+  }
+  @media (max-width: 24rem) {
+    nav li:first-child {
+      display: none;
+    }
+  }
 </style>
 
 <script>
@@ -48,7 +97,9 @@ import { person } from "../data/site";
   const name = document.getElementById("hero-title");
   if (header && name) {
     // One callback can carry several changes, oldest first: only the last says where the name is now.
-    new IntersectionObserver((es) => header.toggleAttribute("data-past", !es[es.length - 1].isIntersecting), { rootMargin: "-52px 0px 0px 0px" }).observe(name);
+    new IntersectionObserver((es) => header.toggleAttribute("data-past", !es[es.length - 1].isIntersecting), {
+      rootMargin: "-52px 0px 0px 0px",
+    }).observe(name);
   } else {
     header?.setAttribute("data-past", "");
   }

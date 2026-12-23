@@ -15,7 +15,11 @@ function load(): Promise<FeatureExtractionPipeline> {
     const gpu = await gpuSupport();
     if (gpu === "f16") {
       try {
-        const pipe = await pipeline("feature-extraction", MODEL, { device: "webgpu", dtype: "q4f16", progress_callback: reportProgress });
+        const pipe = await pipeline("feature-extraction", MODEL, {
+          device: "webgpu",
+          dtype: "q4f16",
+          progress_callback: reportProgress,
+        });
         backend = "webgpu";
         return pipe;
       } catch {
@@ -36,7 +40,10 @@ async function embedAll(pipe: FeatureExtractionPipeline, texts: string[]): Promi
   const vectors: number[][] = new Array(texts.length);
   for (let start = 0; start < order.length; start += BATCH) {
     const chunk = order.slice(start, start + BATCH);
-    const output = await pipe(chunk.map((i) => texts[i]), { pooling: "cls", normalize: true });
+    const output = await pipe(
+      chunk.map((i) => texts[i]),
+      { pooling: "cls", normalize: true },
+    );
     (output.tolist() as number[][]).forEach((v, j) => (vectors[chunk[j]] = v));
   }
   return vectors;
@@ -54,6 +61,10 @@ self.addEventListener("message", async (event: MessageEvent<Request>) => {
     }
   } catch (err) {
     // With an id, only that request failed and the model still runs; without one, the model couldn't load.
-    self.postMessage({ type: "error", id: msg.type === "embed" ? msg.id : undefined, message: err instanceof Error ? err.message : String(err) });
+    self.postMessage({
+      type: "error",
+      id: msg.type === "embed" ? msg.id : undefined,
+      message: err instanceof Error ? err.message : String(err),
+    });
   }
 });

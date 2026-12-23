@@ -13,8 +13,22 @@ import { fetchGitHub } from "../github";
 import { fetchFlags, previewOn } from "../flags";
 import { person } from "../../data/site";
 import {
-  EXAMPLES, KeywordIndex, answerFrom, gapsIn, githubPassages, livePassages, lookupSource, pagePassages, resolveMatch, semanticRank,
-  sourceState, wantsExplanation, type Answer, type Passage, type Source, type SourceStates,
+  EXAMPLES,
+  KeywordIndex,
+  answerFrom,
+  gapsIn,
+  githubPassages,
+  livePassages,
+  lookupSource,
+  pagePassages,
+  resolveMatch,
+  semanticRank,
+  sourceState,
+  wantsExplanation,
+  type Answer,
+  type Passage,
+  type Source,
+  type SourceStates,
 } from "./search";
 import { GENERATOR } from "./prompt";
 import { askCluster } from "./cluster";
@@ -91,8 +105,18 @@ export function render(target: HTMLElement, answer: Answer, question: string, ne
 
 // What to say about a figure that isn't here, and where the visitor can see it instead.
 const FEEDS: Record<Source, { loading: string; unavailable: string; link: string; href: string }> = {
-  live: { loading: "Still loading my homelab's figures…", unavailable: "I can't get that from my homelab right now.", link: "See my public dashboard", href: person.showcase },
-  github: { loading: "Still loading my GitHub activity…", unavailable: "I can't get that from GitHub right now.", link: "See my GitHub profile", href: person.github },
+  live: {
+    loading: "Still loading my homelab's figures…",
+    unavailable: "I can't get that from my homelab right now.",
+    link: "See my public dashboard",
+    href: person.showcase,
+  },
+  github: {
+    loading: "Still loading my GitHub activity…",
+    unavailable: "I can't get that from GitHub right now.",
+    link: "See my GitHub profile",
+    href: person.github,
+  },
 };
 
 function renderMissing(target: HTMLElement, kind: "loading" | "unavailable", source: Source): void {
@@ -129,7 +153,13 @@ export function writtenBy(model: string, where: string, ms: number, tokens: numb
   return `Written by ${model} ${where} in ${seconds.toFixed(1)} s, ${rate < 10 ? rate.toFixed(1) : Math.round(rate)} tokens a second`;
 }
 
-type Row = { led: HTMLElement; state: HTMLElement; detail: HTMLElement; progress: HTMLProgressElement; start: HTMLButtonElement };
+type Row = {
+  led: HTMLElement;
+  state: HTMLElement;
+  detail: HTMLElement;
+  progress: HTMLProgressElement;
+  start: HTMLButtonElement;
+};
 
 function modelRow(root: HTMLElement, name: string): Row {
   const r = root.querySelector<HTMLElement>(`[data-model="${name}"]`)!;
@@ -268,10 +298,17 @@ export function initAsk(root: HTMLElement): void {
     let found = lookupSource(q, states, how === "lookup" ? [] : copy);
     let answer = answerFrom([], "keyword");
     if (how !== "lookup" || found?.kind === "fact")
-      answer = answerFrom(index.search(q).filter((h) => pool.includes(h.passage)), "keyword");
+      answer = answerFrom(
+        index.search(q).filter((h) => pool.includes(h.passage)),
+        "keyword",
+      );
     if (found?.kind === "fact") {
       const { passage } = found;
-      answer = { ...answer, best: { passage, score: answer.best?.score ?? 0 }, related: answer.related.filter((h) => h.passage !== passage) };
+      answer = {
+        ...answer,
+        best: { passage, score: answer.best?.score ?? 0 },
+        related: answer.related.filter((h) => h.passage !== passage),
+      };
     } else if (!found && !answer.best && semantic) {
       const vector = (await embed([q]))?.[0];
       if (ticket !== current) return; // a newer question arrived while this one was being embedded
@@ -280,7 +317,11 @@ export function initAsk(root: HTMLElement): void {
         const { best } = answerFrom(hits, "semantic");
         if (best) found = resolveMatch(q, best.passage, states);
         // A gap has nothing to show, and the lookup has no figure for a question that wants an explanation.
-        if (found?.kind === "fact" || how !== "lookup") answer = answerFrom(hits.filter((h) => pool.includes(h.passage)), "semantic");
+        if (found?.kind === "fact" || how !== "lookup")
+          answer = answerFrom(
+            hits.filter((h) => pool.includes(h.passage)),
+            "semantic",
+          );
       }
     }
     if (found?.kind === "loading" || found?.kind === "unavailable") {
@@ -307,8 +348,18 @@ export function initAsk(root: HTMLElement): void {
         render(result, answer, q, "Nothing I can find covers that, so the model won't guess.");
         return;
       }
-      writing = { id: ticket, fallback: answer, question: q, ...renderWriting(result, `${GENERATOR.name} is writing this on your GPU from these notes`, notes) };
-      generator!.postMessage({ type: "generate", id: ticket, question: q, notes: notes.map(({ topic, text }) => ({ topic, text })) });
+      writing = {
+        id: ticket,
+        fallback: answer,
+        question: q,
+        ...renderWriting(result, `${GENERATOR.name} is writing this on your GPU from these notes`, notes),
+      };
+      generator!.postMessage({
+        type: "generate",
+        id: ticket,
+        question: q,
+        notes: notes.map(({ topic, text }) => ({ topic, text })),
+      });
       return;
     }
     // The cluster's model gets its own context on the server: the page's copy, my repositories, the live figures and
@@ -322,7 +373,9 @@ export function initAsk(root: HTMLElement): void {
       if (ticket !== current) return;
       delete out.box.dataset.writing;
       out.text.textContent = out.text.textContent?.trim() ?? "";
-      out.meta.textContent = done ? writtenBy(clusterModel, "on my cluster", done.ms, done.tokens) : `Written by ${clusterModel} on my cluster`;
+      out.meta.textContent = done
+        ? writtenBy(clusterModel, "on my cluster", done.ms, done.tokens)
+        : `Written by ${clusterModel} on my cluster`;
       show(clusterRow, "up", "Running on my cluster.");
     } catch (e) {
       if (ticket !== current) return;
@@ -339,7 +392,9 @@ export function initAsk(root: HTMLElement): void {
 
   // The first available language model, offered when a lookup finds no figure; none while no model heading is shown.
   function handOff(q: string): { label: string; run: () => void } | undefined {
-    const available = (["browser", "cluster"] as const).find((m) => !root.querySelector<HTMLElement>(`[data-mode="${m}"]`)!.hidden);
+    const available = (["browser", "cluster"] as const).find(
+      (m) => !root.querySelector<HTMLElement>(`[data-mode="${m}"]`)!.hidden,
+    );
     if (!available) return undefined;
     return {
       label: available === "browser" ? "Ask the model in your browser" : "Ask the model on my cluster",
@@ -400,7 +455,11 @@ export function initAsk(root: HTMLElement): void {
         if (!vectors.size) return fail("it couldn't read the write-ups");
         semantic = true;
         const where = msg.backend === "webgpu" ? "GPU" : "CPU";
-        show(embedRow, "up", `Running on your ${where}. Read ${corpus.length} write-ups in ${Math.round(performance.now() - started)} ms.`);
+        show(
+          embedRow,
+          "up",
+          `Running on your ${where}. Read ${corpus.length} write-ups in ${Math.round(performance.now() - started)} ms.`,
+        );
         if (waiting) void ask(waiting);
       } else if (msg.id !== undefined) {
         console.error(`Embedding model failed to read: ${msg.message}`);
@@ -471,7 +530,10 @@ export function initAsk(root: HTMLElement): void {
   }
   const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
   if (gpu && typeof Worker === "function")
-    void gpu.requestAdapter().then((adapter) => adapter && reveal("browser"), () => {});
+    void gpu.requestAdapter().then(
+      (adapter) => adapter && reveal("browser"),
+      () => {},
+    );
   void fetchFlags(preview).then((flags) => {
     if (!flags.clusterLlm || !flags.clusterModel) return;
     clusterModel = flags.clusterModel;

@@ -44,7 +44,10 @@ export async function askCluster(
     signal,
   }).catch(() => null);
   if (!res?.ok || !res.body) {
-    const message = await res?.json().then((b: { message?: string }) => b.message).catch(() => undefined);
+    const message = await res
+      ?.json()
+      .then((b: { message?: string }) => b.message)
+      .catch(() => undefined);
     throw new Error(message ?? FAILED);
   }
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();

@@ -1,6 +1,7 @@
 ---
 import { about } from "../data/site";
 ---
+
 <!-- How I work: a résumé's profile, in my own words. Each paragraph leads with the claim in bold, then where it shows. -->
 <section id="about" aria-labelledby="about-title">
   <div class="wrap">
@@ -15,8 +16,23 @@ import { about } from "../data/site";
 <style>
   /* Short paragraphs flowing down two balanced columns on a wide screen (any count, no ragged rows), one on a phone;
      the line stays under 70 characters. */
-  .traits { max-width: 72rem; }
-  @media (min-width: 52rem) { .traits { columns: 2; column-gap: var(--space-l); } }
-  .traits p { margin: 0 0 var(--space-m); max-width: 62ch; color: var(--muted); break-inside: avoid; }
-  .traits strong { color: var(--ink); font-weight: 600; }
+  .traits {
+    max-width: 72rem;
+  }
+  @media (min-width: 52rem) {
+    .traits {
+      columns: 2;
+      column-gap: var(--space-l);
+    }
+  }
+  .traits p {
+    margin: 0 0 var(--space-m);
+    max-width: 62ch;
+    color: var(--muted);
+    break-inside: avoid;
+  }
+  .traits strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
 </style>

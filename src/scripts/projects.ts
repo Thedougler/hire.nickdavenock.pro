@@ -48,7 +48,8 @@ export function showPullStates(slots: Iterable<HTMLElement>, upstream: Upstream[
 // "Open at …, since …". Stars when there are some.
 export function upstreamMeta(pr: Pick<Upstream, "repo" | "state" | "createdAt" | "mergedAt" | "stars">): string {
   const stars = pr.stars > 0 ? `, a project with ${new Intl.NumberFormat("en-GB").format(pr.stars)} stars` : "";
-  if (pr.state === "MERGED") return `Merged into ${pr.repo}${stars}${when(pr.mergedAt) ? `, on ${when(pr.mergedAt)}` : ""}.`;
+  if (pr.state === "MERGED")
+    return `Merged into ${pr.repo}${stars}${when(pr.mergedAt) ? `, on ${when(pr.mergedAt)}` : ""}.`;
   if (pr.state === "CLOSED") return `Closed without merging at ${pr.repo}${stars}.`;
   return `Open at ${pr.repo}${stars}${when(pr.createdAt) ? `, since ${when(pr.createdAt)}` : ""}.`;
 }

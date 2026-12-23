@@ -8,8 +8,10 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function validate(input: ContactInput): Problem[] {
   const problems: Problem[] = [];
   if (input.name.trim().length < 1) problems.push({ field: "name", message: "Enter your name." });
-  if (!EMAIL.test(input.email.trim())) problems.push({ field: "email", message: "Enter an email address I can reply to." });
-  if (input.message.trim().length < 10) problems.push({ field: "message", message: "Write a message of at least 10 characters." });
+  if (!EMAIL.test(input.email.trim()))
+    problems.push({ field: "email", message: "Enter an email address I can reply to." });
+  if (input.message.trim().length < 10)
+    problems.push({ field: "message", message: "Write a message of at least 10 characters." });
   return problems;
 }
 

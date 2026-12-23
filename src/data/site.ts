@@ -95,12 +95,18 @@ export const caseStudies: CaseStudy[] = [
   {
     id: "double-reboot",
     title: "Why a recovered node rebooted twice",
-    problem: "When a control-plane node in my cluster failed, it was reset and came back healthy. Then the operator that resets broken nodes reset it again. It happened twice.",
-    constraint: "A node that hasn't rebooted yet must still be reset, because its workloads are about to start elsewhere and two copies could write to the same data. Switching the second reset off was never an option.",
-    decision: "I took the maintainer's approach over my own, and offered to move the part about the software fallback into its own pull request, so each change can be judged alone.",
-    tradeOff: "My first patch touched one repository but trusted two machines' clocks to agree. Comparing boot IDs needs no clocks, but takes changes in four.",
-    verification: "Unit tests on the first patch cover boot times before, during and after the reset was ordered, and when the software fallback may fire. I left the full controller and end-to-end suites to the project's CI, and said so.",
-    result: "The maintainer confirmed the bug. My own cluster runs the operator with my first patch; the boot ID rework and its regression test are proposals.",
+    problem:
+      "When a control-plane node in my cluster failed, it was reset and came back healthy. Then the operator that resets broken nodes reset it again. It happened twice.",
+    constraint:
+      "A node that hasn't rebooted yet must still be reset, because its workloads are about to start elsewhere and two copies could write to the same data. Switching the second reset off was never an option.",
+    decision:
+      "I took the maintainer's approach over my own, and offered to move the part about the software fallback into its own pull request, so each change can be judged alone.",
+    tradeOff:
+      "My first patch touched one repository but trusted two machines' clocks to agree. Comparing boot IDs needs no clocks, but takes changes in four.",
+    verification:
+      "Unit tests on the first patch cover boot times before, during and after the reset was ordered, and when the software fallback may fire. I left the full controller and end-to-end suites to the project's CI, and said so.",
+    result:
+      "The maintainer confirmed the bug. My own cluster runs the operator with my first patch; the boot ID rework and its regression test are proposals.",
     steps: [
       {
         title: "Diagnosis",
@@ -110,35 +116,58 @@ export const caseStudies: CaseStudy[] = [
       {
         title: "Feedback",
         body: "The maintainer called the second reboot a real issue and asked for a different approach: compare the node's boot ID, which also works when clocks differ. They asked for a regression test too.",
-        link: { text: "The maintainer's reply", url: "https://github.com/medik8s/self-node-remediation/pull/408#issuecomment-7698281793" },
+        link: {
+          text: "The maintainer's reply",
+          url: "https://github.com/medik8s/self-node-remediation/pull/408#issuecomment-7698281793",
+        },
       },
       {
         title: "Proposed change",
         body: "I agreed, and set out the rework repository by repository: record the boot ID when the reset is ordered, compare it before resetting again, and keep today's behaviour where there is none.",
-        link: { text: "My boot ID proposal", url: "https://github.com/medik8s/self-node-remediation/pull/408#issuecomment-7854513756" },
+        link: {
+          text: "My boot ID proposal",
+          url: "https://github.com/medik8s/self-node-remediation/pull/408#issuecomment-7854513756",
+        },
       },
     ],
   },
   {
     id: "merge-gate",
     title: "Only what passes its checks reaches production",
-    problem: "Between 18 and 21 December 2026, 21 merged pull requests turned the main branch of my lab's repository red. Deploying straight from it would have shipped them.",
-    constraint: "GitHub's free plan has no required checks on private repositories, so nothing on GitHub's side stops a failing change from being merged.",
-    decision: "I kept my own merge gate, and put a second check behind it: main is tested again after every merge, and the cluster deploys only a commit that passed.",
-    tradeOff: "GitHub Pro has required checks built in, for a new recurring cost. Running my own gate costs nothing extra, but testing and watching it is my job.",
-    verification: "The gate has its own tests, and an alert tells me when it stops finishing its rounds. It merges the exact commit it judged, so a later push can't slip in unseen.",
-    result: "One gate covers all my active repositories, and my projects share one CI workflow, which runs only the checks a change touches. A red main branch stays off the cluster.",
-    links: [{ text: "The shared CI workflow", url: "https://github.com/Thedougler/.github/blob/main/.github/workflows/project-ci.yml" }],
+    problem:
+      "Between 18 and 21 December 2026, 21 merged pull requests turned the main branch of my lab's repository red. Deploying straight from it would have shipped them.",
+    constraint:
+      "GitHub's free plan has no required checks on private repositories, so nothing on GitHub's side stops a failing change from being merged.",
+    decision:
+      "I kept my own merge gate, and put a second check behind it: main is tested again after every merge, and the cluster deploys only a commit that passed.",
+    tradeOff:
+      "GitHub Pro has required checks built in, for a new recurring cost. Running my own gate costs nothing extra, but testing and watching it is my job.",
+    verification:
+      "The gate has its own tests, and an alert tells me when it stops finishing its rounds. It merges the exact commit it judged, so a later push can't slip in unseen.",
+    result:
+      "One gate covers all my active repositories, and my projects share one CI workflow, which runs only the checks a change touches. A red main branch stays off the cluster.",
+    links: [
+      {
+        text: "The shared CI workflow",
+        url: "https://github.com/Thedougler/.github/blob/main/.github/workflows/project-ci.yml",
+      },
+    ],
   },
   {
     id: "this-site",
     title: "This site, with its source open to read",
-    problem: "Claims about infrastructure are easy to make and hard to check. This page has to show live proof, and still make sense when the systems behind that proof are down.",
-    constraint: "The first view has a budget of 350 kB, and no internal address or private repository's README may reach the page.",
-    decision: "Astro builds the page ahead of time, and one Go binary serves it from memory. Figures are queried from my cluster and GitHub instead of being typed in.",
-    tradeOff: "A queried figure is missing when its source is down, where a typed one would still show. Missing is better than out of date, so the page hides what it can't fetch.",
-    verification: "Unit tests, then browser tests against the real server at phone and desktop sizes. They cover accessibility and what happens when GitHub or the cluster doesn't answer.",
-    result: "The page you're reading: the text and links work without JavaScript, and the live parts fill in when their data arrives.",
+    problem:
+      "Claims about infrastructure are easy to make and hard to check. This page has to show live proof, and still make sense when the systems behind that proof are down.",
+    constraint:
+      "The first view has a budget of 350 kB, and no internal address or private repository's README may reach the page.",
+    decision:
+      "Astro builds the page ahead of time, and one Go binary serves it from memory. Figures are queried from my cluster and GitHub instead of being typed in.",
+    tradeOff:
+      "A queried figure is missing when its source is down, where a typed one would still show. Missing is better than out of date, so the page hides what it can't fetch.",
+    verification:
+      "Unit tests, then browser tests against the real server at phone and desktop sizes. They cover accessibility and what happens when GitHub or the cluster doesn't answer.",
+    result:
+      "The page you're reading: the text and links work without JavaScript, and the live parts fill in when their data arrives.",
     links: [{ text: "This site's source", url: "https://github.com/Thedougler/hire.nickdavenock.pro" }],
   },
 ];
@@ -199,9 +228,29 @@ export const requestPath: Hop[] = [
 
 // The path every change to this site takes to production.
 export const deliveryPath = [
-  { id: "push", name: "git push", body: "Every pull request gets its own preview, and the factory's merge gate lands it once its checks pass." },
-  { id: "runner", name: "Self-hosted runner", body: "A one-job runner pod starts on the cluster, runs the tests, and is thrown away." },
-  { id: "buildkit", name: "BuildKit", body: "The cluster's shared BuildKit builds the image, smoke test first. If it fails, nothing ships." },
-  { id: "registry", name: "Registry", body: "The image is pushed with an immutable tag, its SBOM and its build provenance." },
-  { id: "flux", name: "Flux", body: "Flux opens a pull request pinning the new digest, then rolls it out with no pod unavailable." },
+  {
+    id: "push",
+    name: "git push",
+    body: "Every pull request gets its own preview, and the factory's merge gate lands it once its checks pass.",
+  },
+  {
+    id: "runner",
+    name: "Self-hosted runner",
+    body: "A one-job runner pod starts on the cluster, runs the tests, and is thrown away.",
+  },
+  {
+    id: "buildkit",
+    name: "BuildKit",
+    body: "The cluster's shared BuildKit builds the image, smoke test first. If it fails, nothing ships.",
+  },
+  {
+    id: "registry",
+    name: "Registry",
+    body: "The image is pushed with an immutable tag, its SBOM and its build provenance.",
+  },
+  {
+    id: "flux",
+    name: "Flux",
+    body: "Flux opens a pull request pinning the new digest, then rolls it out with no pod unavailable.",
+  },
 ];

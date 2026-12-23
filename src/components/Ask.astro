@@ -3,6 +3,7 @@ import { GENERATOR } from "../scripts/ask/prompt";
 import { EXAMPLES } from "../scripts/ask/search";
 import Sources from "./Sources.astro";
 ---
+
 <section id="ai" aria-labelledby="ai-title">
   <div class="wrap">
     <h2 id="ai-title">I can put AI to work</h2>
@@ -14,8 +15,12 @@ import Sources from "./Sources.astro";
       <fieldset class="modes" data-modes hidden>
         <legend class="visually-hidden">How the answer is made</legend>
         <label class="mode"><input type="radio" name="mode" value="lookup" checked /> When not to generate</label>
-        <label class="mode" data-mode="browser" hidden><input type="radio" name="mode" value="browser" /> In your browser</label>
-        <label class="mode" data-mode="cluster" hidden><input type="radio" name="mode" value="cluster" /> On my cluster</label>
+        <label class="mode" data-mode="browser" hidden
+          ><input type="radio" name="mode" value="browser" /> In your browser</label
+        >
+        <label class="mode" data-mode="cluster" hidden
+          ><input type="radio" name="mode" value="cluster" /> On my cluster</label
+        >
       </fieldset>
 
       <div class="panel" data-panel="lookup">
@@ -28,7 +33,10 @@ import Sources from "./Sources.astro";
           <li class="model" data-model="embed">
             <span class="led" data-led></span>
             <span class="name">BGE small</span>
-            <span class="state"><span data-state aria-live="polite">Finds the write-up that answers you.</span> <span class="detail" data-detail></span></span>
+            <span class="state"
+              ><span data-state aria-live="polite">Finds the write-up that answers you.</span>
+              <span class="detail" data-detail></span></span
+            >
             <span class="action">
               <progress max="1" value="0" data-progress hidden aria-label="BGE small download"></progress>
               <button class="button" type="button" data-start hidden>Turn on (35 MB)</button>
@@ -47,7 +55,10 @@ import Sources from "./Sources.astro";
           <li class="model" data-model="generate">
             <span class="led" data-led></span>
             <span class="name">{GENERATOR.name}</span>
-            <span class="state"><span data-state aria-live="polite">Writes the answer on your GPU.</span> <span class="detail" data-detail></span></span>
+            <span class="state"
+              ><span data-state aria-live="polite">Writes the answer on your GPU.</span>
+              <span class="detail" data-detail></span></span
+            >
             <span class="action">
               <progress max="1" value="0" data-progress hidden aria-label={`${GENERATOR.name} download`}></progress>
               <button class="button primary" type="button" data-start>Run it in your browser (500 MB)</button>
@@ -57,13 +68,18 @@ import Sources from "./Sources.astro";
       </div>
 
       <div class="panel" data-panel="cluster" hidden>
-        <p class="intro">A language model on my own K3s cluster, answering from the same live data and documentation.</p>
+        <p class="intro">
+          A language model on my own K3s cluster, answering from the same live data and documentation.
+        </p>
         <Sources items={["k3s", "prometheus", "github", "context7"]} />
         <ul class="models">
           <li class="model" data-model="cluster">
             <span class="led" data-led data-up></span>
             <span class="name" data-cluster-model></span>
-            <span class="state"><span data-state aria-live="polite">Running on my cluster.</span> <span class="detail" data-detail></span></span>
+            <span class="state"
+              ><span data-state aria-live="polite">Running on my cluster.</span>
+              <span class="detail" data-detail></span></span
+            >
             <span class="action">
               <progress max="1" value="0" data-progress hidden aria-label="Cluster model"></progress>
               <button class="button" type="button" data-start hidden></button>
@@ -74,12 +90,21 @@ import Sources from "./Sources.astro";
 
       <form class="query" data-ask-form role="search">
         <label class="visually-hidden" for="ask-input">Your question</label>
-        <input id="ask-input" name="q" type="search" placeholder="Ask about my lab or my work" autocomplete="off" maxlength="300" />
+        <input
+          id="ask-input"
+          name="q"
+          type="search"
+          placeholder="Ask about my lab or my work"
+          autocomplete="off"
+          maxlength="300"
+        />
         <button class="button primary" type="submit">Ask</button>
       </form>
       <!-- An example shows once the figure that answers it has arrived (offerExamples in controller.ts). -->
       <ul class="suggestions" aria-label="Example questions" data-examples hidden>
-        {EXAMPLES.map(({ question }) => <li hidden><button type="button" class="chip" data-suggest>{question}</button></li>)}
+        {EXAMPLES.map(({ question }) => <li hidden>
+          <button type="button" class="chip" data-suggest>{question}</button>
+        </li>)}
       </ul>
 
       <div class="result" data-ask-result aria-live="polite"></div>
@@ -88,78 +113,261 @@ import Sources from "./Sources.astro";
 </section>
 
 <style>
-  .ask { max-width: 48rem; display: grid; gap: var(--space-m); }
+  .ask {
+    max-width: 48rem;
+    display: grid;
+    gap: var(--space-m);
+  }
 
   /* The radio headings: the chosen one reads as the heading, the others wait in grey. */
-  .modes { display: flex; flex-wrap: wrap; gap: 0.25rem var(--space-m); margin: calc(-1 * var(--space-s)) 0 0; padding: 0; border: 0; }
-  .mode {
-    position: relative; cursor: pointer; padding-block: 0.2em;
-    font-size: var(--step-1); font-weight: 600; letter-spacing: -0.015em; color: var(--muted); transition: color 150ms;
+  .modes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem var(--space-m);
+    margin: calc(-1 * var(--space-s)) 0 0;
+    padding: 0;
+    border: 0;
   }
-  .mode input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-  .mode:hover { color: var(--ink); }
-  .mode:has(:checked) { color: var(--ink); text-decoration: underline 2px; text-underline-offset: 0.4em; }
-  .mode:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+  .mode {
+    position: relative;
+    cursor: pointer;
+    padding-block: 0.2em;
+    font-size: var(--step-1);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--muted);
+    transition: color 150ms;
+  }
+  .mode input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .mode:hover {
+    color: var(--ink);
+  }
+  .mode:has(:checked) {
+    color: var(--ink);
+    text-decoration: underline 2px;
+    text-underline-offset: 0.4em;
+  }
+  .mode:has(:focus-visible) {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
 
-  .panel { display: grid; gap: var(--space-m); }
+  .panel {
+    display: grid;
+    gap: var(--space-m);
+  }
   /* What powers the answer belongs to the sentence above it. */
-  .panel > .intro + :global(.sources) { margin-top: calc(var(--space-s) - var(--space-m)); }
+  .panel > .intro + :global(.sources) {
+    margin-top: calc(var(--space-s) - var(--space-m));
+  }
   /* Switching heading shows a panel, which restarts its children's animation: the new one fades in. */
-  .panel > * { animation: fade 200ms var(--ease-out); }
+  .panel > * {
+    animation: fade 200ms var(--ease-out);
+  }
   /* Without the headings row, the first sentence sits where the row would have. */
-  .modes[hidden] + .panel { margin-top: calc(-1 * var(--space-s)); }
-  .intro { color: var(--muted); font-size: var(--step-1); line-height: 1.45; max-width: 46ch; }
+  .modes[hidden] + .panel {
+    margin-top: calc(-1 * var(--space-s));
+  }
+  .intro {
+    color: var(--muted);
+    font-size: var(--step-1);
+    line-height: 1.45;
+    max-width: 46ch;
+  }
 
   /* Each model as a status line: LED, name, what it's doing, and its one action. */
-  .models { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; }
+  .models {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
   .model {
-    display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; align-items: center;
-    padding: 0.9rem 1.1rem; font-size: var(--step--1);
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.25rem 0.75rem;
+    align-items: center;
+    padding: 0.9rem 1.1rem;
+    font-size: var(--step--1);
   }
-  .model + .model { border-top: 1px solid var(--line); }
-  .name { font-weight: 600; font-size: var(--step-0); }
-  .state { grid-column: 2; color: var(--muted); }
-  .detail { font-variant-numeric: tabular-nums; }
-  .action { grid-column: 2; display: flex; }
-  .action:not(:has(:not([hidden]))) { display: none; }
-  .action .button { font-size: var(--step--1); padding: 0.6em 1em; }
+  .model + .model {
+    border-top: 1px solid var(--line);
+  }
+  .name {
+    font-weight: 600;
+    font-size: var(--step-0);
+  }
+  .state {
+    grid-column: 2;
+    color: var(--muted);
+  }
+  .detail {
+    font-variant-numeric: tabular-nums;
+  }
+  .action {
+    grid-column: 2;
+    display: flex;
+  }
+  .action:not(:has(:not([hidden]))) {
+    display: none;
+  }
+  .action .button {
+    font-size: var(--step--1);
+    padding: 0.6em 1em;
+  }
   @media (min-width: 44rem) {
-    .model { grid-template-columns: auto 9rem 1fr auto; }
-    .state, .action { grid-column: auto; }
+    .model {
+      grid-template-columns: auto 9rem 1fr auto;
+    }
+    .state,
+    .action {
+      grid-column: auto;
+    }
   }
-  progress { width: 8rem; height: 0.375rem; border: 0; border-radius: 99px; overflow: hidden; background: var(--raise); accent-color: var(--activity); }
-  progress::-webkit-progress-bar { background: var(--raise); }
-  progress::-webkit-progress-value { background: var(--activity); transition: width 200ms linear; }
-  progress::-moz-progress-bar { background: var(--activity); }
+  progress {
+    width: 8rem;
+    height: 0.375rem;
+    border: 0;
+    border-radius: 99px;
+    overflow: hidden;
+    background: var(--raise);
+    accent-color: var(--activity);
+  }
+  progress::-webkit-progress-bar {
+    background: var(--raise);
+  }
+  progress::-webkit-progress-value {
+    background: var(--activity);
+    transition: width 200ms linear;
+  }
+  progress::-moz-progress-bar {
+    background: var(--activity);
+  }
 
-  .query { display: flex; gap: var(--space-xs); padding: 0.375rem; border: 1px solid var(--line); border-radius: 14px; background: var(--raise); transition: border-color 150ms; }
-  .query:focus-within { border-color: var(--muted); }
-  .query input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: transparent; border: 0; padding: 0.55em 0.7em; }
-  .query input:focus-visible { outline: none; }
-  .query input::-webkit-search-cancel-button { appearance: none; }
-  .query .button { padding-block: 0.65em; }
+  .query {
+    display: flex;
+    gap: var(--space-xs);
+    padding: 0.375rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--raise);
+    transition: border-color 150ms;
+  }
+  .query:focus-within {
+    border-color: var(--muted);
+  }
+  .query input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    color: var(--ink);
+    background: transparent;
+    border: 0;
+    padding: 0.55em 0.7em;
+  }
+  .query input:focus-visible {
+    outline: none;
+  }
+  .query input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+  .query .button {
+    padding-block: 0.65em;
+  }
 
-  .suggestions { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: calc(-1 * var(--space-s)) 0 0; }
+  .suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    list-style: none;
+    padding: 0;
+    margin: calc(-1 * var(--space-s)) 0 0;
+  }
   .chip {
-    font: inherit; font-size: var(--step--1); color: var(--muted); background: transparent; cursor: pointer;
-    border: 1px solid var(--line); border-radius: 99px; padding: 0.35em 0.85em; transition: color 150ms, border-color 150ms;
+    font: inherit;
+    font-size: var(--step--1);
+    color: var(--muted);
+    background: transparent;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    padding: 0.35em 0.85em;
+    transition:
+      color 150ms,
+      border-color 150ms;
   }
-  .chip:hover { color: var(--ink); border-color: var(--muted); }
+  .chip:hover {
+    color: var(--ink);
+    border-color: var(--muted);
+  }
 
-  .result:empty { display: none; }
-  .result { display: grid; gap: var(--space-s); }
-  .result :global(.answer) { padding: var(--space-m); border-radius: 14px; background: var(--raise); animation: rise 240ms var(--ease-out); }
-  .result :global(.answer-topic) { color: var(--muted); font-size: var(--step--1); margin-bottom: 0.4em; }
-  .result :global(.answer-text) { font-size: var(--step-1); line-height: 1.5; white-space: pre-line; }
-  .result :global(.answer-meta) { margin-top: 0.9em; color: var(--muted); font-size: var(--step--1); }
-  .result :global([data-writing] .answer-text::after) {
-    content: ""; display: inline-block; width: 0.5em; height: 1.1em; margin-left: 0.1em; vertical-align: text-bottom;
-    background: var(--activity); animation: caret 1s steps(2, jump-none) infinite;
+  .result:empty {
+    display: none;
   }
-  .result :global(.notes) { list-style: none; margin: 0; padding: 0 var(--space-m); display: grid; gap: 0.7em; color: var(--muted); font-size: var(--step--1); }
-  .result :global(.note strong) { color: var(--ink); font-weight: 600; }
-  .result :global(.none) { color: var(--muted); }
-  @keyframes caret { 50% { opacity: 0; } }
+  .result {
+    display: grid;
+    gap: var(--space-s);
+  }
+  .result :global(.answer) {
+    padding: var(--space-m);
+    border-radius: 14px;
+    background: var(--raise);
+    animation: rise 240ms var(--ease-out);
+  }
+  .result :global(.answer-topic) {
+    color: var(--muted);
+    font-size: var(--step--1);
+    margin-bottom: 0.4em;
+  }
+  .result :global(.answer-text) {
+    font-size: var(--step-1);
+    line-height: 1.5;
+    white-space: pre-line;
+  }
+  .result :global(.answer-meta) {
+    margin-top: 0.9em;
+    color: var(--muted);
+    font-size: var(--step--1);
+  }
+  .result :global([data-writing] .answer-text::after) {
+    content: "";
+    display: inline-block;
+    width: 0.5em;
+    height: 1.1em;
+    margin-left: 0.1em;
+    vertical-align: text-bottom;
+    background: var(--activity);
+    animation: caret 1s steps(2, jump-none) infinite;
+  }
+  .result :global(.notes) {
+    list-style: none;
+    margin: 0;
+    padding: 0 var(--space-m);
+    display: grid;
+    gap: 0.7em;
+    color: var(--muted);
+    font-size: var(--step--1);
+  }
+  .result :global(.note strong) {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .result :global(.none) {
+    color: var(--muted);
+  }
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
 </style>
 
 <script>

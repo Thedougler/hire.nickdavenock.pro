@@ -8,7 +8,18 @@ import { copyFile, readdir, readFile, writeFile, stat } from "node:fs/promises";
 import { join, extname } from "node:path";
 import { brotliCompressSync, gzipSync, constants } from "node:zlib";
 
-const COMPRESSIBLE = new Set([".html", ".css", ".js", ".mjs", ".json", ".svg", ".txt", ".xml", ".wasm", ".webmanifest"]);
+const COMPRESSIBLE = new Set([
+  ".html",
+  ".css",
+  ".js",
+  ".mjs",
+  ".json",
+  ".svg",
+  ".txt",
+  ".xml",
+  ".wasm",
+  ".webmanifest",
+]);
 const root = process.argv[2] ?? "dist";
 const quality = Number(process.env.BROTLI_QUALITY ?? 9);
 

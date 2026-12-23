@@ -20,7 +20,9 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4180",
     trace: "retain-on-failure",
     // A local Chromium may stand in for Playwright's download (CHROMIUM_PATH); CI uses Playwright's own.
-    launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ["--no-sandbox"] } : {},
+    launchOptions: process.env.CHROMIUM_PATH
+      ? { executablePath: process.env.CHROMIUM_PATH, args: ["--no-sandbox"] }
+      : {},
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 900 } } },

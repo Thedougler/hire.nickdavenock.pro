@@ -35,5 +35,6 @@ export async function gpuSupport(): Promise<"f16" | "f32" | null> {
 
 // Forwards Transformers.js download progress to the page, one message per file chunk.
 export function reportProgress(p: { status: string; file?: string; loaded?: number; total?: number }): void {
-  if (p.status === "progress" && p.total) self.postMessage({ type: "progress", file: p.file, loaded: p.loaded ?? 0, total: p.total });
+  if (p.status === "progress" && p.total)
+    self.postMessage({ type: "progress", file: p.file, loaded: p.loaded ?? 0, total: p.total });
 }

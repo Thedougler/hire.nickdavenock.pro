@@ -38,7 +38,10 @@ export function hopValues(t: Trace): Record<"edge" | "tunnel" | "pod", string> {
 }
 
 export function timing(t: Trace): string {
-  const server = t.serverMicros < 1000 ? `${Math.max(1, Math.round(t.serverMicros))} µs` : `${(t.serverMicros / 1000).toFixed(1)} ms`;
+  const server =
+    t.serverMicros < 1000
+      ? `${Math.max(1, Math.round(t.serverMicros))} µs`
+      : `${(t.serverMicros / 1000).toFixed(1)} ms`;
   return `The server answered in ${server}; the round trip took ${Math.round(t.roundTripMs)} ms.`;
 }
 
@@ -64,11 +67,14 @@ export function initServed(root: HTMLElement, load: () => Promise<Trace | null> 
 // Resolves once half of the element is on screen, so the route lights up where the visitor can see it.
 function onScreen(el: Element): Promise<void> {
   return new Promise((resolve) => {
-    const io = new IntersectionObserver((entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      io.disconnect();
-      resolve();
-    }, { threshold: 0.5 });
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        resolve();
+      },
+      { threshold: 0.5 },
+    );
     io.observe(el);
   });
 }
@@ -94,7 +100,14 @@ export function initRoute(
   tabs.forEach((tab, i) => {
     tab.addEventListener("click", () => select(i));
     tab.addEventListener("keydown", (e) => {
-      const keys: Record<string, number> = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 };
+      const keys: Record<string, number> = {
+        ArrowDown: i + 1,
+        ArrowRight: i + 1,
+        ArrowUp: i - 1,
+        ArrowLeft: i - 1,
+        Home: 0,
+        End: tabs.length - 1,
+      };
       if (!(e.key in keys)) return;
       e.preventDefault();
       select((keys[e.key] + tabs.length) % tabs.length, true);

@@ -22,7 +22,11 @@ describe("trace", () => {
   });
   it("returns null when the API fails", async () => {
     expect(await fetchTrace((async () => new Response("", { status: 500 })) as typeof fetch)).toBeNull();
-    expect(await fetchTrace((async () => { throw new Error("offline"); }) as typeof fetch)).toBeNull();
+    expect(
+      await fetchTrace((async () => {
+        throw new Error("offline");
+      }) as typeof fetch),
+    ).toBeNull();
   });
 });
 
@@ -37,14 +41,23 @@ describe("the hero's trace sentence", () => {
       .filter((el) => !el.closest("[hidden]"))
       .map((el) => el.textContent)
       .join("|");
-  const trace = (over: Partial<Trace>): Trace => ({ pod: "portfolio-7d9f", edge: "YVR", nodes: 4, serverMicros: 42, roundTripMs: 83.6, ...over });
+  const trace = (over: Partial<Trace>): Trace => ({
+    pod: "portfolio-7d9f",
+    edge: "YVR",
+    nodes: 4,
+    serverMicros: 42,
+    roundTripMs: 83.6,
+    ...over,
+  });
 
   it("names the pod, the edge and the round trip, as text", async () => {
     const root = served();
     await initServed(root, async () => trace({ pod: "<img src=x>" }));
     expect(root.dataset.state).toBe("live");
     expect(root.querySelector("[data-waiting]")!.hasAttribute("hidden")).toBe(true);
-    expect(root.querySelector("[data-arrived]")!.textContent).toBe("Reached pod <img src=x> in my cluster, through Cloudflare in YVR, in 84 ms round trip.");
+    expect(root.querySelector("[data-arrived]")!.textContent).toBe(
+      "Reached pod <img src=x> in my cluster, through Cloudflare in YVR, in 84 ms round trip.",
+    );
     expect(root.querySelector("img")).toBeNull();
   });
   it("leaves Cloudflare out of a LAN visit", async () => {
@@ -78,8 +91,19 @@ describe("the request route", () => {
 
 describe("live stats", () => {
   it("formats the headline figures in page order", () => {
-    const shown = stats({ pull_requests_merged: 2213, uptime_7d_ratio: 0.999431, machines_online: 4, machines_expected: 4, check_response_seconds: 0.0384 });
-    expect(shown.map((s) => [s.id, s.value])).toEqual([["uptime", "99.94%"], ["machines", "4/4"], ["response", "38 ms"], ["prs", "2,213"]]);
+    const shown = stats({
+      pull_requests_merged: 2213,
+      uptime_7d_ratio: 0.999431,
+      machines_online: 4,
+      machines_expected: 4,
+      check_response_seconds: 0.0384,
+    });
+    expect(shown.map((s) => [s.id, s.value])).toEqual([
+      ["uptime", "99.94%"],
+      ["machines", "4/4"],
+      ["response", "38 ms"],
+      ["prs", "2,213"],
+    ]);
   });
   it("shows a perfect week as 100% and leaves out missing or broken figures", () => {
     expect(stats({ uptime_7d_ratio: 1 })[0].value).toBe("100%");
@@ -91,7 +115,11 @@ describe("live stats", () => {
 describe("feature flags", () => {
   const memory = () => {
     const m = new Map<string, string>();
-    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+    return {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    };
   };
   it("makes a preview visitor of ?preview=on until ?preview=off", () => {
     const store = memory();
@@ -103,12 +131,24 @@ describe("feature flags", () => {
   });
   it("ignores other values and still works for one page when storage is blocked", () => {
     expect(previewOn("?preview=yes", memory())).toBe(false);
-    const blocked = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); }, removeItem: () => {} };
+    const blocked = {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("blocked");
+      },
+      removeItem: () => {},
+    };
     expect(previewOn("?preview=on", blocked)).toBe(true);
     expect(previewOn("", blocked)).toBe(false);
   });
   it("turns everything off when the flags can't be read", async () => {
-    expect(await fetchFlags(false, (async () => { throw new Error("offline"); }) as typeof fetch)).toEqual({ clusterLlm: false });
+    expect(
+      await fetchFlags(false, (async () => {
+        throw new Error("offline");
+      }) as typeof fetch),
+    ).toEqual({ clusterLlm: false });
   });
 });
 
@@ -123,10 +163,20 @@ describe("the cluster's answer stream", () => {
   it("streams the text and passes on the server's reason when it can't answer", async () => {
     const sse = 'data: {"t":"Backups "}\n\ndata: {"t":"go off-site."}\n\nevent: done\ndata: {"tokens":2,"ms":500}\n\n';
     let text = "";
-    const done = await askCluster("How are backups done?", false, (t) => (text += t), undefined, (async () => new Response(sse)) as typeof fetch);
+    const done = await askCluster(
+      "How are backups done?",
+      false,
+      (t) => (text += t),
+      undefined,
+      (async () => new Response(sse)) as typeof fetch,
+    );
     expect(text).toBe("Backups go off-site.");
     expect(done).toEqual({ tokens: 2, ms: 500 });
-    const busy = (async () => Response.json({ message: "That's a lot of questions at once; try again in a few minutes." }, { status: 429 })) as typeof fetch;
+    const busy = (async () =>
+      Response.json(
+        { message: "That's a lot of questions at once; try again in a few minutes." },
+        { status: 429 },
+      )) as typeof fetch;
     await expect(askCluster("Hi", false, () => {}, undefined, busy)).rejects.toThrow("That's a lot of questions");
   });
 });
@@ -137,20 +187,53 @@ describe("GitHub on the page", () => {
     contributions: { total: 25088, commits: 17572, pullRequests: 3008, issues: 4448 },
     repositories: [],
     pinned: [
-      { owner: "hobvtt", name: "hob", description: "A ridiculously adaptable virtual tabletop.", language: "TypeScript", pushedAt: "2026-12-21T01:00:00Z", private: false, url: "https://github.com/hobvtt/hob", summary: "An infinitely extendable tabletop." },
-      { owner: "Thedougler", name: "secret", description: "Private.", language: "Go", pushedAt: "2026-12-21T01:00:00Z", private: true },
+      {
+        owner: "hobvtt",
+        name: "hob",
+        description: "A ridiculously adaptable virtual tabletop.",
+        language: "TypeScript",
+        pushedAt: "2026-12-21T01:00:00Z",
+        private: false,
+        url: "https://github.com/hobvtt/hob",
+        summary: "An infinitely extendable tabletop.",
+      },
+      {
+        owner: "Thedougler",
+        name: "secret",
+        description: "Private.",
+        language: "Go",
+        pushedAt: "2026-12-21T01:00:00Z",
+        private: true,
+      },
     ],
-    upstream: [{ repo: "medik8s/self-node-remediation", title: "Don't fence a node twice", url: "https://github.com/medik8s/self-node-remediation/pull/408", state: "MERGED", createdAt: "2026-12-01T00:00:00Z", mergedAt: "2026-12-12T00:00:00Z", stars: 0 }],
+    upstream: [
+      {
+        repo: "medik8s/self-node-remediation",
+        title: "Don't fence a node twice",
+        url: "https://github.com/medik8s/self-node-remediation/pull/408",
+        state: "MERGED",
+        createdAt: "2026-12-01T00:00:00Z",
+        mergedAt: "2026-12-12T00:00:00Z",
+        stars: 0,
+      },
+    ],
   };
   it("adds the year's commits and pull requests to the stats strip, and nothing when there are none", () => {
-    expect(githubStats(facts).map((s) => `${s.value} ${s.label}`)).toEqual(["17,572 commits in the last year, with my agents", "3,008 pull requests in the last year"]);
+    expect(githubStats(facts).map((s) => `${s.value} ${s.label}`)).toEqual([
+      "17,572 commits in the last year, with my agents",
+      "3,008 pull requests in the last year",
+    ]);
     expect(githubStats({ ...facts, contributions: { total: 0, commits: 0, pullRequests: 0, issues: 0 } })).toEqual([]);
   });
   it("describes a repository and an upstream pull request from their dates", () => {
-    expect(projectMeta({ language: "Go", pushedAt: "2026-12-21T01:00:00Z" })).toBe("Written in Go, last pushed 21 December 2026.");
+    expect(projectMeta({ language: "Go", pushedAt: "2026-12-21T01:00:00Z" })).toBe(
+      "Written in Go, last pushed 21 December 2026.",
+    );
     expect(projectMeta({ language: null, pushedAt: "not a date" })).toBe("");
     expect(upstreamMeta(facts.upstream[0])).toBe("Merged into medik8s/self-node-remediation, on 12 December 2026.");
-    expect(upstreamMeta({ ...facts.upstream[0], state: "CLOSED", mergedAt: null })).toBe("Closed without merging at medik8s/self-node-remediation.");
+    expect(upstreamMeta({ ...facts.upstream[0], state: "CLOSED", mergedAt: null })).toBe(
+      "Closed without merging at medik8s/self-node-remediation.",
+    );
   });
   it("says where a featured pull request stands, and leaves the others for the list", () => {
     const [pr] = facts.upstream;
@@ -166,7 +249,10 @@ describe("GitHub on the page", () => {
     document.body.innerHTML = `<div data-projects hidden></div>`;
     const list = document.querySelector<HTMLElement>("[data-projects]")!;
     renderProjects(list, facts.pinned, facts.upstream);
-    expect([...list.querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["hob", "medik8s/self-node-remediation"]);
+    expect([...list.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
+      "hob",
+      "medik8s/self-node-remediation",
+    ]);
     expect(list.hidden).toBe(false);
     renderProjects(list, [facts.pinned[1]], []);
     expect(list.hidden).toBe(true);
@@ -177,7 +263,11 @@ describe("contact validation", () => {
   const ok = { name: "Ada", email: "ada@example.com", message: "Hello, I have a role.", website: "", started: 0 };
   it("accepts a complete message", () => expect(validate(ok)).toEqual([]));
   it("names each missing field", () => {
-    expect(validate({ ...ok, name: " ", email: "x", message: "hi" }).map((p) => p.field)).toEqual(["name", "email", "message"]);
+    expect(validate({ ...ok, name: " ", email: "x", message: "hi" }).map((p) => p.field)).toEqual([
+      "name",
+      "email",
+      "message",
+    ]);
   });
 });
 

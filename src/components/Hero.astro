@@ -1,14 +1,16 @@
 ---
 import { person } from "../data/site";
 ---
+
 <section class="hero" id="top" aria-labelledby="hero-title">
   <div class="wrap">
     <h1 id="hero-title">{person.name}</h1>
     <p class="role">{person.role}</p>
     <p class="summary">
       I keep systems up, make shipping safe and routine, automate away the toil, and learn whatever the job needs next.
-      I taught myself by running my lab the way a team runs production, and AI agents I direct do much of the work inside
-      its guardrails. I'm a professional nerd: I get the job done, I like doing it right, and tech genuinely excites me.
+      I taught myself by running my lab the way a team runs production, and AI agents I direct do much of the work
+      inside its guardrails. I'm a professional nerd: I get the job done, I like doing it right, and tech genuinely
+      excites me.
     </p>
     <div class="actions">
       <a class="button primary" href="#contact">Tell me about the role</a>
@@ -21,15 +23,18 @@ import { person } from "../data/site";
       <span class="led" aria-hidden="true"></span>
       <span data-waiting>This page comes from a Kubernetes cluster in my home.</span>
       <span data-arrived hidden>
-        Your browser just reached pod <strong data-value="pod"></strong> in my cluster<span data-via>, through
-        Cloudflare in <strong data-value="edge"></strong>,</span> in <strong data-value="rtt"></strong> round trip.
+        Your browser just reached pod <strong data-value="pod"></strong> in my
+        cluster<span data-via>, through Cloudflare in <strong data-value="edge"></strong>,</span> in
+        <strong data-value="rtt"></strong> round trip.
       </span>
     </p>
   </div>
 </section>
 
 <style>
-  .hero { padding-block: clamp(3rem, 8vw, 6rem) clamp(1rem, 3vw, 2rem); }
+  .hero {
+    padding-block: clamp(3rem, 8vw, 6rem) clamp(1rem, 3vw, 2rem);
+  }
   /* The name is the headline, as on a résumé: confident, not shouting. It holds one line from a phone up (it wraps
      only below about 340 px), and stops at 84 px. The negative indent optically aligns the N's stem with the text. */
   h1 {
@@ -40,20 +45,53 @@ import { person } from "../data/site";
     margin-left: -0.04em;
     text-wrap: balance;
   }
-  .role { margin-top: var(--space-s); font-size: var(--step-1); font-weight: 550; letter-spacing: -0.015em; line-height: 1.25; }
-  .summary { margin-top: var(--space-s); font-size: var(--step-1); line-height: 1.5; color: var(--muted); max-width: 44ch; }
-  .actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-l); }
+  .role {
+    margin-top: var(--space-s);
+    font-size: var(--step-1);
+    font-weight: 550;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+  }
+  .summary {
+    margin-top: var(--space-s);
+    font-size: var(--step-1);
+    line-height: 1.5;
+    color: var(--muted);
+    max-width: 44ch;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    margin-top: var(--space-l);
+  }
 
   .served {
     --led: 0.625rem;
-    display: grid; grid-template-columns: var(--led) 1fr; column-gap: 0.75rem;
-    min-height: 3lh; max-width: 62ch; margin-top: var(--space-l);
-    color: var(--muted); font-size: var(--step--1); font-variant-numeric: tabular-nums;
+    display: grid;
+    grid-template-columns: var(--led) 1fr;
+    column-gap: 0.75rem;
+    min-height: 3lh;
+    max-width: 62ch;
+    margin-top: var(--space-l);
+    color: var(--muted);
+    font-size: var(--step--1);
+    font-variant-numeric: tabular-nums;
   }
-  .served .led { margin-top: calc((1lh - var(--led)) / 2); }
-  .served strong { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
-  .served[data-state="live"] .led { animation: link 520ms var(--ease-out) 120ms both; }
-  .served[data-state="live"] [data-arrived] { animation: fade 300ms var(--ease-out); }
+  .served .led {
+    margin-top: calc((1lh - var(--led)) / 2);
+  }
+  .served strong {
+    color: var(--ink);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .served[data-state="live"] .led {
+    animation: link 520ms var(--ease-out) 120ms both;
+  }
+  .served[data-state="live"] [data-arrived] {
+    animation: fade 300ms var(--ease-out);
+  }
 </style>
 
 <script>

@@ -41,7 +41,9 @@ test("no serious accessibility problems", async ({ page }) => {
   await open(page);
   await page.waitForLoadState("networkidle");
   await settled(page);
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
 });
 
@@ -67,7 +69,9 @@ test("with reduced motion, nothing is hidden for a reveal", async ({ page }) => 
 
 test("nothing overflows sideways", async ({ page }) => {
   await open(page);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
@@ -86,7 +90,9 @@ test("the live trace names the pod that answered, in the hero and along the rout
 });
 
 test("on a Cloudflare visit the edge panel names the data centre the trace reports", async ({ page }) => {
-  await page.route("**/api/trace", (r) => r.fulfill({ json: { pod: "portfolio-7d9f", edge: "YVR", nodes: 4, serverMicros: 42 } }));
+  await page.route("**/api/trace", (r) =>
+    r.fulfill({ json: { pod: "portfolio-7d9f", edge: "YVR", nodes: 4, serverMicros: 42 } }),
+  );
   await open(page);
   const route = page.locator("[data-route]");
   await route.scrollIntoViewIfNeeded();
@@ -97,7 +103,9 @@ test("on a Cloudflare visit the edge panel names the data centre the trace repor
 });
 
 test("on a direct visit no route panel says the request went through Cloudflare", async ({ page }) => {
-  await page.route("**/api/trace", (r) => r.fulfill({ json: { pod: "portfolio-7d9f", edge: null, nodes: 4, serverMicros: 42 } }));
+  await page.route("**/api/trace", (r) =>
+    r.fulfill({ json: { pod: "portfolio-7d9f", edge: null, nodes: 4, serverMicros: 42 } }),
+  );
   await open(page);
   const route = page.locator("[data-route]");
   await route.scrollIntoViewIfNeeded();
@@ -160,7 +168,9 @@ test("the featured pull requests show their live state in their case studies", a
   await expect(pr134).toContainText(/\bmerged\b/i);
 });
 
-test("a delayed feed moves nothing in the curated work section, and the featured pull requests stay out of the list", async ({ page }) => {
+test("a delayed feed moves nothing in the curated work section, and the featured pull requests stay out of the list", async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   let release!: () => void;
   const feed = new Promise<void>((resolve) => (release = resolve));
@@ -192,7 +202,9 @@ test("a delayed feed moves nothing in the curated work section, and the featured
 });
 
 test("the live figures stay hidden when the cluster can't be reached", async ({ page }) => {
-  await page.route("**/api/live", (r) => r.fulfill({ status: 503, json: { message: "Live figures are unavailable." } }));
+  await page.route("**/api/live", (r) =>
+    r.fulfill({ status: 503, json: { message: "Live figures are unavailable." } }),
+  );
   await page.goto("/");
   await expect(page.locator("[data-trace]")).toHaveAttribute("data-state", "live");
   await expect(page.locator("[data-stats]")).toBeHidden();
@@ -241,7 +253,9 @@ test("a delayed GitHub feed shows Still loading, and a later question takes prec
   await expect(result).toContainText("In the last year on GitHub I made 17,572 commits");
 });
 
-test("a question asked while GitHub loads is answered when it arrives, and its example is offered only then", async ({ page }) => {
+test("a question asked while GitHub loads is answered when it arrives, and its example is offered only then", async ({
+  page,
+}) => {
   let release!: () => void;
   const feed = new Promise<void>((resolve) => (release = resolve));
   await open(page, "/", async (r) => {
@@ -260,9 +274,13 @@ test("a question asked while GitHub loads is answered when it arrives, and its e
 });
 
 test("with Save-Data on, the embedding model waits for its button and keywords still answer", async ({ page }) => {
-  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "connection", { get: () => ({ saveData: true }) }));
+  await page.addInitScript(() =>
+    Object.defineProperty(Navigator.prototype, "connection", { get: () => ({ saveData: true }) }),
+  );
   const downloads: string[] = [];
-  page.on("request", (r) => { if (r.url().startsWith("https://huggingface.co/")) downloads.push(r.url()); });
+  page.on("request", (r) => {
+    if (r.url().startsWith("https://huggingface.co/")) downloads.push(r.url());
+  });
   await open(page);
   await page.locator("#ai").scrollIntoViewIfNeeded();
   await expect(page.getByRole("button", { name: "Turn on (35 MB)" })).toBeVisible();
@@ -278,7 +296,13 @@ test("the request path explorer works from the keyboard", async ({ page }) => {
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("tab", { name: /Cloudflare Tunnel/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tabpanel", { name: /Cloudflare Tunnel/ })).toBeVisible();
-  for (const [key, hop] of [["End", "pod"], ["ArrowRight", "edge"], ["ArrowLeft", "pod"], ["ArrowUp", "gateway"], ["Home", "edge"]]) {
+  for (const [key, hop] of [
+    ["End", "pod"],
+    ["ArrowRight", "edge"],
+    ["ArrowLeft", "pod"],
+    ["ArrowUp", "gateway"],
+    ["Home", "edge"],
+  ]) {
     await page.keyboard.press(key);
     await expect(page.locator(`#hop-${hop}`), key).toBeFocused();
     await expect(page.locator('[data-route] [aria-selected="true"]')).toHaveId(`hop-${hop}`);
@@ -286,10 +310,15 @@ test("the request path explorer works from the keyboard", async ({ page }) => {
   }
 });
 
-for (const [visit, edge, lit] of [["Cloudflare", "YVR", ["edge", "tunnel", "gateway", "pod"]], ["direct", null, ["gateway", "pod"]]] as const) {
+for (const [visit, edge, lit] of [
+  ["Cloudflare", "YVR", ["edge", "tunnel", "gateway", "pod"]],
+  ["direct", null, ["gateway", "pod"]],
+] as const) {
   test(`with reduced motion, a ${visit} visit lights only the hops it used, at once`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.route("**/api/trace", (r) => r.fulfill({ json: { pod: "portfolio-7d9f", edge, nodes: 4, serverMicros: 42 } }));
+    await page.route("**/api/trace", (r) =>
+      r.fulfill({ json: { pod: "portfolio-7d9f", edge, nodes: 4, serverMicros: 42 } }),
+    );
     await open(page);
     const route = page.locator("[data-route]");
     await route.scrollIntoViewIfNeeded();
@@ -299,7 +328,11 @@ for (const [visit, edge, lit] of [["Cloudflare", "YVR", ["edge", "tunnel", "gate
     const hops = await route.getByRole("tab").evaluateAll((tabs) =>
       tabs.map((tab) => {
         const led = getComputedStyle(tab.querySelector(".led")!);
-        return { id: tab.id.replace("hop-", ""), colour: led.backgroundColor, seconds: parseFloat(led.animationDuration) };
+        return {
+          id: tab.id.replace("hop-", ""),
+          colour: led.backgroundColor,
+          seconds: parseFloat(led.animationDuration),
+        };
       }),
     );
     expect(hops.filter((h) => h.colour === green).map((h) => h.id)).toEqual(lit);
@@ -330,7 +363,10 @@ test("in a browser without WebGPU and with the cluster's flag off, only the look
 test("a how question the lookup can't answer is handed to a language model", async ({ page }) => {
   await page.route("**/api/flags*", (r) => r.fulfill({ json: { clusterLlm: true, clusterModel: "qwen3-4b" } }));
   await page.route("**/api/chat", (r) =>
-    r.fulfill({ headers: { "content-type": "text/event-stream" }, body: 'data: {"t":"Longhorn backs up every volume."}\n\nevent: done\ndata: {"tokens":6,"ms":600}\n\n' }),
+    r.fulfill({
+      headers: { "content-type": "text/event-stream" },
+      body: 'data: {"t":"Longhorn backs up every volume."}\n\nevent: done\ndata: {"tokens":6,"ms":600}\n\n',
+    }),
   );
   await open(page);
   await expect(page.locator('[data-mode="cluster"]')).toBeVisible();
@@ -341,7 +377,9 @@ test("a how question the lookup can't answer is handed to a language model", asy
   await expect(page.locator("[data-ask-result] .answer-text")).toHaveText("Longhorn backs up every volume.");
 });
 
-test("the cluster's language model appears once its flag is on, for a preview visitor first, and streams answers", async ({ page }) => {
+test("the cluster's language model appears once its flag is on, for a preview visitor first, and streams answers", async ({
+  page,
+}) => {
   const flagRequests: string[] = [];
   await page.route("**/api/flags*", (r) => {
     flagRequests.push(r.request().url());
@@ -360,10 +398,15 @@ test("the cluster's language model appears once its flag is on, for a preview vi
   await expect(page.locator('[data-panel="cluster"] [data-cluster-model]')).toHaveText("qwen3-4b");
   await page.getByRole("button", { name: "How many pods are running right now?" }).click();
   await expect(page.locator("[data-ask-result] .answer-text")).toHaveText("Longhorn backs up every volume.");
-  await expect(page.locator("[data-ask-result] .answer-meta")).toHaveText("Written by qwen3-4b on my cluster in 0.8 s, 2.5 tokens a second");
+  await expect(page.locator("[data-ask-result] .answer-meta")).toHaveText(
+    "Written by qwen3-4b on my cluster in 0.8 s, 2.5 tokens a second",
+  );
   // Scroll motion fades blocks in; check them settled, as the page-wide accessibility test does.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const results = await new AxeBuilder({ page }).include("[data-ask]").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  const results = await new AxeBuilder({ page })
+    .include("[data-ask]")
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
   expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
 });
 
@@ -443,7 +486,11 @@ test("without JavaScript a failed send shows the filled-in form and can be retri
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page).toHaveURL(/\/sent\/?$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Message sent.");
-    await expect(page.getByText("It was accepted for delivery to me. I'll reply to the address you gave, but I can't promise a reply time.")).toBeVisible();
+    await expect(
+      page.getByText(
+        "It was accepted for delivery to me. I'll reply to the address you gave, but I can't promise a reply time.",
+      ),
+    ).toBeVisible();
   } finally {
     await context.close();
   }
@@ -464,7 +511,9 @@ test("an unknown address shows the 404 page", async ({ page }) => {
 
 test("web vitals are reported to the server", async ({ page }) => {
   const beacons: string[] = [];
-  page.on("request", (r) => { if (r.url().endsWith("/api/rum")) beacons.push(r.postData() ?? ""); });
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/rum")) beacons.push(r.postData() ?? "");
+  });
   await open(page);
   await page.waitForLoadState("networkidle");
   await page.getByRole("link", { name: "Tell me about the role" }).click(); // an interaction, so INP can settle
@@ -476,7 +525,12 @@ test("web vitals are reported to the server", async ({ page }) => {
 test("the layout doesn't shift while loading on a slow phone connection", async ({ page, context }) => {
   const cdp = await context.newCDPSession(page);
   await cdp.send("Network.enable");
-  await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 300, downloadThroughput: 100_000, uploadThroughput: 50_000 });
+  await cdp.send("Network.emulateNetworkConditions", {
+    offline: false,
+    latency: 300,
+    downloadThroughput: 100_000,
+    uploadThroughput: 50_000,
+  });
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await page.addInitScript(() => {
     (window as unknown as { cls: number }).cls = 0;
@@ -504,7 +558,11 @@ test.describe("visual", () => {
       const headers = { ...res.headers() };
       delete headers["content-encoding"];
       delete headers["content-length"];
-      await route.fulfill({ status: res.status(), headers, body: html.replace("font-display:optional", "font-display:block") });
+      await route.fulfill({
+        status: res.status(),
+        headers,
+        body: html.replace("font-display:optional", "font-display:block"),
+      });
     });
     await open(page);
     await page.waitForLoadState("networkidle");
@@ -521,8 +579,11 @@ test.describe("visual", () => {
       caret: "hide",
       scale: "css",
       mask: [
-        page.locator("[data-trace]"), page.locator("[data-route] [data-value]"), page.locator("[data-timing]"),
-        page.locator("[data-commit]"), page.locator('[data-model="embed"]'),
+        page.locator("[data-trace]"),
+        page.locator("[data-route] [data-value]"),
+        page.locator("[data-timing]"),
+        page.locator("[data-commit]"),
+        page.locator('[data-model="embed"]'),
       ],
     });
     expect(shot).toMatchSnapshot("page.png");

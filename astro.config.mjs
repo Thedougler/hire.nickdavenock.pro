@@ -20,6 +20,7 @@ export default defineConfig({
     inlineStylesheets: "always",
     assets: "_astro",
   },
+  // prettier.config.mjs repeats it as astroCompressHTML: change them together.
   compressHTML: true,
   // How a component's styles are scoped decides their specificity against global.css.
   scopedStyleStrategy: "attribute",

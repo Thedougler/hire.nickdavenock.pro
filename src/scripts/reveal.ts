@@ -8,7 +8,8 @@ const STAGGER_MS = 70;
 
 export function initReveal(doc: Document = document): void {
   const win = doc.defaultView;
-  if (!win || typeof IntersectionObserver !== "function" || win.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!win || typeof IntersectionObserver !== "function" || win.matchMedia("(prefers-reduced-motion: reduce)").matches)
+    return;
 
   // Blocks entering together settle one after another, in page order.
   const io = new IntersectionObserver(

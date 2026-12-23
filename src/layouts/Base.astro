@@ -3,10 +3,14 @@ import "../styles/global.css";
 import { fontFaces, preload } from "./fonts";
 import { person } from "../data/site";
 
-interface Props { title: string; description: string }
+interface Props {
+  title: string;
+  description: string;
+}
 const { title, description } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
+
 <!doctype html>
 <html lang="en">
   <head>
@@ -15,7 +19,9 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    {preload.map((href) => <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />)}
+    {preload.map((href) => (
+      <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />
+    ))}
     <style set:html={fontFaces} is:inline></style>
     <meta name="theme-color" content="#fcfcfd" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0c0e11" media="(prefers-color-scheme: dark)" />
@@ -24,14 +30,17 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <script type="application/ld+json" set:html={JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "Person",
-      name: person.name,
-      jobTitle: person.role,
-      url: Astro.site?.toString(),
-      sameAs: [person.github],
-    })} />
+    <script
+      type="application/ld+json"
+      set:html={JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "Person",
+        name: person.name,
+        jobTitle: person.role,
+        url: Astro.site?.toString(),
+        sameAs: [person.github],
+      })}
+    />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>

@@ -83,6 +83,27 @@ sources = [
 outputs = []
 run = "npx astro check"
 
+[tasks."ci:format"]
+description = "Formatting check: Prettier over the site, scripts and tests, gofmt over the server; `mise run fmt` fixes it"
+depends = ["setup:deps"]
+# Prettier reads every file it knows, less what .prettierignore lists. Markdown is out, so a docs change skips this.
+sources = ["**/*", "!**/*.md"]
+outputs = []
+run = [
+  "npx prettier --check .",
+  # gofmt -l exits 0 whatever it finds, so its list decides.
+  'unformatted=$(gofmt -l server) && [ -z "$unformatted" ] || { echo "gofmt: $unformatted" >&2; exit 1; }',
+]
+
+[tasks."fmt:prettier"]
+description = "Format the site, scripts and tests with Prettier"
+depends = ["setup:deps"]
+run = "npx prettier --write --list-different ."
+
+[tasks."fmt:go"]
+description = "Format the server with gofmt"
+run = "gofmt -l -w server"
+
 [tasks."ci:go"]
 description = "Go vet and unit tests with the race detector"
 depends = ["build"]
