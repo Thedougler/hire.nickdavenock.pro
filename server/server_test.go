@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"html"
 	"io"
 	"log/slog"
 	"net/http"
@@ -277,12 +279,8 @@ func TestContactSpamIsSilentlyDropped(t *testing.T) {
 	valid := contactInput{Name: "Bot", Email: "bot@example.com", Message: "Buy my backlinks today!"}
 	honeypot := valid
 	honeypot.Website = "http://spam.example"
-	tooFast := valid
-	tooFast.Started = time.Now().UnixMilli()
-	for _, in := range []contactInput{honeypot, tooFast} {
-		if rec := postJSON(h, in, "198.51.100.2"); rec.Code != 200 {
-			t.Errorf("spam should look accepted, got %d", rec.Code)
-		}
+	if rec := postJSON(h, honeypot, "198.51.100.2"); rec.Code != 200 {
+		t.Errorf("spam should look accepted, got %d", rec.Code)
 	}
 	if am.got.Load() != 0 {
 		t.Fatalf("spam delivered %d times", am.got.Load())
@@ -306,12 +304,191 @@ func TestContactValidationAndRateLimit(t *testing.T) {
 	}
 }
 
-func TestContactDeliveryFailureIsStillAccepted(t *testing.T) {
-	am := newFakeAlertmanager(t, true)
+func TestContactDeliveryFailureIsReported(t *testing.T) {
+	const failure = "Your message didn't send. Please try again in a few minutes."
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(3 * time.Second):
+		}
+	}))
+	t.Cleanup(slow.Close)
+	refused := httptest.NewServer(http.NotFoundHandler())
+	refusedURL := refused.URL
+	refused.Close()
+	failing := newFakeAlertmanager(t, true)
+	redirecting := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/login" {
+			http.Redirect(w, r, "/login", http.StatusFound)
+		}
+	}))
+	t.Cleanup(redirecting.Close)
+
+	cases := []struct {
+		name, relay string
+		shortClient bool
+	}{
+		{"empty relay URL", "", false},
+		{"relay returns 500", failing.URL, false},
+		{"relay redirects to a page that answers 200", redirecting.URL, false},
+		{"connection refused", refusedURL, false},
+		{"relay slower than the client timeout", slow.URL, true},
+	}
+	const ip = "198.51.100.20"
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newTestApp(t, config{alertmanagerURL: tc.relay})
+			if tc.shortClient {
+				a.contact.client.Timeout = 50 * time.Millisecond
+			}
+			h := a.siteHandler()
+
+			in := contactInput{Name: `Ada <b>"&" Lovelace`, Email: "ada@example.com", Message: `Hello <i>there</i> & "friends".`, Started: time.Now().Add(-time.Minute).UnixMilli()}
+			rec := postJSON(h, in, ip)
+			var body map[string]string
+			_ = json.Unmarshal(rec.Body.Bytes(), &body)
+			if rec.Code != http.StatusServiceUnavailable || body["message"] != failure {
+				t.Fatalf("json: %d %s", rec.Code, rec.Body.String())
+			}
+
+			form := url.Values{"name": {in.Name}, "email": {in.Email}, "message": {in.Message}}
+			req := httptest.NewRequest(http.MethodPost, "/api/contact", strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Set("Cf-Connecting-Ip", ip)
+			rec = httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			page := rec.Body.String()
+			if rec.Code != http.StatusServiceUnavailable || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") || rec.Header().Get("Location") != "" {
+				t.Fatalf("form: %d %q %s", rec.Code, rec.Header().Get("Content-Type"), rec.Header().Get("Location"))
+			}
+			if !strings.Contains(page, `role="alert"`) || !strings.Contains(html.UnescapeString(page), failure) {
+				t.Errorf("form page lacks the alert: %s", page)
+			}
+			for _, v := range []string{html.EscapeString(in.Name), html.EscapeString(in.Message)} {
+				if !strings.Contains(page, v) {
+					t.Errorf("form page does not prefill %q", v)
+				}
+			}
+			if strings.Contains(page, "<b>") || strings.Contains(page, "<i>") {
+				t.Errorf("form page echoes raw markup")
+			}
+			if got := testutil.ToFloat64(a.metrics.contact.WithLabelValues("delivery_failed")); got != 2 {
+				t.Errorf("delivery_failed %v after two failed submissions", got)
+			}
+			if got := testutil.ToFloat64(a.metrics.contact.WithLabelValues("sent")); got != 0 {
+				t.Errorf("sent %v after failed submissions", got)
+			}
+		})
+	}
+
+	t.Run("retry after the relay recovers", func(t *testing.T) {
+		var down atomic.Bool
+		down.Store(true)
+		var accepted atomic.Int32
+		relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if down.Load() {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			accepted.Add(1)
+		}))
+		t.Cleanup(relay.Close)
+		a := newTestApp(t, config{alertmanagerURL: relay.URL})
+		h := a.siteHandler()
+		in := contactInput{Name: "Ada", Email: "ada@example.com", Message: "Hello there, friend.", Started: time.Now().Add(-time.Minute).UnixMilli()}
+		if rec := postJSON(h, in, ip); rec.Code != http.StatusServiceUnavailable {
+			t.Fatalf("failing relay: %d", rec.Code)
+		}
+		down.Store(false)
+		if rec := postJSON(h, in, ip); rec.Code != http.StatusOK {
+			t.Fatalf("recovered relay: %d", rec.Code)
+		}
+		if accepted.Load() != 1 {
+			t.Errorf("accepted deliveries %d", accepted.Load())
+		}
+		if got := testutil.ToFloat64(a.metrics.contact.WithLabelValues("sent")); got != 1 {
+			t.Errorf("sent %v", got)
+		}
+		if got := testutil.ToFloat64(a.metrics.contact.WithLabelValues("delivery_failed")); got != 1 {
+			t.Errorf("delivery_failed %v", got)
+		}
+	})
+}
+
+func TestContactLogsNoPersonalData(t *testing.T) {
+	const name, email, message = "Grace Hopper-Test", "grace.private@example.com", "Remember the secret handshake, please."
+	for _, tc := range []struct {
+		name  string
+		fails bool
+	}{{"delivered", false}, {"delivery failed", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			am := newFakeAlertmanager(t, tc.fails)
+			var buf bytes.Buffer
+			a, err := newApp(config{alertmanagerURL: am.URL, podName: "portfolio-test"}, testSite(), slog.New(slog.NewTextHandler(&buf, nil)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			in := contactInput{Name: name, Email: email, Message: message, Started: time.Now().Add(-time.Minute).UnixMilli()}
+			postJSON(a.siteHandler(), in, "198.51.100.30")
+			if am.got.Load() != 1 {
+				t.Fatalf("deliveries %d", am.got.Load())
+			}
+			id := am.last.Load().([]amAlert)[0].Labels["contact_id"]
+			logs := buf.String()
+			if id == "" || !strings.Contains(logs, id) {
+				t.Errorf("logs lack contact_id %q: %s", id, logs)
+			}
+			for _, secret := range []string{name, email, message} {
+				if strings.Contains(logs, secret) {
+					t.Errorf("logs hold personal data %q: %s", secret, logs)
+				}
+			}
+		})
+	}
+}
+
+func TestContactTooFastIsAskedToRetry(t *testing.T) {
+	const tooFast = "Give the form a moment, then send your message again."
+	am := newFakeAlertmanager(t, false)
 	a := newTestApp(t, config{alertmanagerURL: am.URL})
-	rec := postJSON(a.siteHandler(), contactInput{Name: "Ada", Email: "ada@example.com", Message: "Hello there, friend."}, "198.51.100.5")
-	if rec.Code != 200 || testutil.ToFloat64(a.metrics.contact.WithLabelValues("delivery_failed")) != 1 {
-		t.Fatalf("status %d", rec.Code)
+	h := a.siteHandler()
+	valid := contactInput{Name: "Ada", Email: "ada@example.com", Message: "Hello there, friend."}
+	const ip = "198.51.100.40"
+	now := time.Now()
+	for _, started := range []int64{now.UnixMilli(), now.Add(-time.Second).UnixMilli()} {
+		in := valid
+		in.Started = started
+		rec := postJSON(h, in, ip)
+		var body map[string]string
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		if rec.Code != http.StatusUnprocessableEntity || body["message"] != tooFast {
+			t.Fatalf("too fast: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	if am.got.Load() != 0 {
+		t.Fatalf("too-fast messages delivered %d times", am.got.Load())
+	}
+	if got := testutil.ToFloat64(a.metrics.contact.WithLabelValues("too_fast")); got != 2 {
+		t.Errorf("too_fast counter %v", got)
+	}
+	fresh := valid
+	fresh.Started = now.Add(-time.Minute).UnixMilli()
+	for i := 0; i < 3; i++ {
+		if rec := postJSON(h, fresh, ip); rec.Code != http.StatusOK {
+			t.Fatalf("message %d after too-fast attempts: %d", i, rec.Code)
+		}
+	}
+	clockAhead := valid
+	clockAhead.Started = now.Add(time.Hour).UnixMilli()
+	if rec := postJSON(h, clockAhead, "198.51.100.43"); rec.Code != http.StatusOK {
+		t.Errorf("a visitor whose clock runs ahead: %d %s", rec.Code, rec.Body.String())
+	}
+	honeypot := fresh
+	honeypot.Website = "http://spam.example"
+	spam := postJSON(h, honeypot, "198.51.100.41")
+	real := postJSON(h, fresh, "198.51.100.42")
+	if spam.Code != real.Code || spam.Body.String() != real.Body.String() {
+		t.Errorf("honeypot answers %d %q, real success %d %q", spam.Code, spam.Body.String(), real.Code, real.Body.String())
 	}
 }
 

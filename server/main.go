@@ -42,7 +42,7 @@ func main() {
 	smoke := flag.Bool("smoke", false, "start the server on loopback, check that it answers correctly, and exit")
 	flag.StringVar(&cfg.addr, "addr", ":8080", "site listener")
 	flag.StringVar(&cfg.admin, "admin", ":9090", "health and metrics listener")
-	flag.StringVar(&cfg.alertmanagerURL, "alertmanager", os.Getenv("ALERTMANAGER_URL"), "Alertmanager base URL for contact messages; empty disables the form")
+	flag.StringVar(&cfg.alertmanagerURL, "alertmanager", os.Getenv("ALERTMANAGER_URL"), "Alertmanager base URL for contact messages; when empty, the form says the message didn't send")
 	flag.StringVar(&cfg.prometheusURL, "prometheus", os.Getenv("PROMETHEUS_URL"), "Prometheus base URL for the public figures; empty disables them")
 	flag.StringVar(&cfg.flagsURL, "flags", os.Getenv("FLAGS_URL"), "flagd's OFREP base URL for feature flags; empty turns every flag off")
 	flag.StringVar(&cfg.llmURL, "llm", os.Getenv("LLM_URL"), "OpenAI-compatible base URL of the cluster's language model; empty means none")

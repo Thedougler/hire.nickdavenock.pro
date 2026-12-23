@@ -1,4 +1,5 @@
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { randomInt } from "node:crypto";
+import { test, expect, type BrowserContext, type Page, type Route } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { person } from "../../src/data/site";
 import { GITHUB, LIVE } from "./fixtures";
@@ -343,6 +344,7 @@ test("the AI model falls back to keywords when it can't load", async ({ page }) 
 
 test("the contact form validates and sends", async ({ page }) => {
   await open(page);
+  await useOwnAddress(page.context());
   const form = page.locator("[data-contact]");
   await form.getByRole("button", { name: "Send message" }).click();
   await expect(form.getByRole("status")).toContainText("Enter your name.");
@@ -353,8 +355,73 @@ test("the contact form validates and sends", async ({ page }) => {
   // The server drops messages sent faster than a person could type; wait past that.
   await page.waitForTimeout(2600);
   await form.getByRole("button", { name: "Send message" }).click();
-  await expect(form.getByRole("status")).toContainText("Sent.");
+  await expect(form.getByRole("status")).toHaveText(
+    "Message sent. It was accepted for delivery to me, and I'll reply to the address you gave.",
+  );
 });
+
+test("a failed send keeps the message, keeps focus and can be retried", async ({ page }) => {
+  await open(page);
+  await useOwnAddress(page.context());
+  const form = page.locator("[data-contact]");
+  const submit = form.getByRole("button", { name: "Send message" });
+  await form.getByLabel("Your name").fill("Ada Lovelace");
+  await form.getByLabel("Your email").fill("ada@example.com");
+  await form.getByLabel("Message").fill("We have a platform engineering role. simulate relay failure");
+  // The server drops messages sent faster than a person could type; wait past that.
+  await page.waitForTimeout(2600);
+  await form.getByLabel("Message").focus();
+  await page.keyboard.press("Tab");
+  await expect(submit).toBeFocused();
+  await page.keyboard.press("Enter");
+  const status = form.getByRole("status");
+  await expect(status).toHaveText("Your message didn't send. Please try again in a few minutes.");
+  await expect(submit).toBeFocused();
+  await expect(form.getByLabel("Your name")).toHaveValue("Ada Lovelace");
+  await expect(form.getByLabel("Your email")).toHaveValue("ada@example.com");
+  await expect(form.getByLabel("Message")).toHaveValue("We have a platform engineering role. simulate relay failure");
+  expect(page.url()).not.toContain("Ada");
+  expect(page.url()).not.toContain("ada@example.com");
+  await form.getByLabel("Message").fill("We have a platform engineering role you'd be great for.");
+  await submit.click();
+  await expect(status).toHaveText(
+    "Message sent. It was accepted for delivery to me, and I'll reply to the address you gave.",
+  );
+});
+
+test("without JavaScript a failed send shows the filled-in form and can be retried", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL: test.info().project.use.baseURL });
+  await useOwnAddress(context);
+  const page = await context.newPage();
+  try {
+    await page.goto("/#contact");
+    const form = page.locator("[data-contact]");
+    await form.getByLabel("Your name").fill("Ada Lovelace");
+    await form.getByLabel("Your email").fill("ada@example.com");
+    await form.getByLabel("Message").fill("We have a platform engineering role. simulate relay failure");
+    await form.getByRole("button", { name: "Send message" }).click();
+    expect(page.url()).not.toMatch(/\/sent\/?$/);
+    const alert = page.getByRole("alert");
+    await expect(alert).toHaveText("Your message didn't send. Please try again in a few minutes.");
+    await expect(page.getByLabel("Your name")).toHaveValue("Ada Lovelace");
+    await expect(page.getByLabel("Your email")).toHaveValue("ada@example.com");
+    await expect(page.getByLabel("Message")).toHaveValue("We have a platform engineering role. simulate relay failure");
+    await page.getByLabel("Message").fill("We have a platform engineering role you'd be great for.");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page).toHaveURL(/\/sent\/?$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Message sent.");
+    await expect(page.getByText("It was accepted for delivery to me. I'll reply to the address you gave, but I can't promise a reply time.")).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+// The server rate-limits each address and the two projects share one server, so every context sends from an address of
+// its own: a random one per run, so a rerun inside the limit's window is not counted against an earlier run.
+async function useOwnAddress(context: BrowserContext) {
+  const octet = () => randomInt(1, 255);
+  await context.setExtraHTTPHeaders({ "Cf-Connecting-Ip": `10.${octet()}.${octet()}.${octet()}` });
+}
 
 test("an unknown address shows the 404 page", async ({ page }) => {
   const res = await page.goto("/no-such-page");

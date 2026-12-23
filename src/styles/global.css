@@ -101,7 +101,27 @@ section > .wrap > h2:has(+ .lede) { margin-bottom: var(--space-s); }
 .button:active { transform: translateY(1px); }
 .button.primary { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .button.primary:hover { background: color-mix(in oklab, var(--ink) 84%, var(--bg)); }
-.button[disabled] { opacity: 0.55; cursor: progress; }
+.button[aria-disabled="true"] { opacity: 0.55; cursor: progress; }
+
+/* The contact form, on the home page (Contact.astro) and on the server's page for a failed send (server/contact.go). */
+.form { display: grid; gap: var(--space-m); max-width: 44rem; }
+@media (min-width: 40rem) { .form { grid-template-columns: 1fr 1fr; } .form .full { grid-column: 1 / -1; } }
+.form .field { display: grid; gap: 0.4rem; }
+.form label { font-weight: 550; font-size: var(--step--1); }
+.form :is(input, textarea) {
+  font: inherit; color: var(--ink); background: var(--raise);
+  border: 1px solid transparent; border-radius: var(--radius); padding: 0.75em 0.9em; width: 100%;
+  transition: border-color 150ms, background-color 150ms;
+}
+.form :is(input, textarea):hover { border-color: var(--line); }
+.form :is(input, textarea):focus-visible { outline: none; border-color: var(--ink); background: var(--bg); }
+.form :is(input, textarea)[aria-invalid="true"] { border-color: var(--danger); }
+.form textarea { resize: vertical; min-height: 9rem; }
+.form .trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.form .submit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-m); }
+.form .status { color: var(--muted); }
+.form .status[data-kind="ok"] { color: var(--up); }
+.form .status[data-kind="error"] { color: var(--danger); }
 
 /* A status LED: idle grey, green once its link is up, amber while traffic passes. */
 .led {

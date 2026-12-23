@@ -26,6 +26,8 @@ export function initContact(form: HTMLFormElement): void {
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    // aria-disabled, not disabled: disabling the focused button would drop a keyboard user's place in the page.
+    if (button.getAttribute("aria-disabled") === "true") return;
     const data = new FormData(form);
     const input: ContactInput = {
       name: String(data.get("name") ?? ""),
@@ -42,7 +44,7 @@ export function initContact(form: HTMLFormElement): void {
       form.querySelector<HTMLElement>(`[name="${problems[0].field}"]`)?.focus();
       return;
     }
-    button.disabled = true;
+    button.setAttribute("aria-disabled", "true");
     say("Sending…");
     try {
       const res = await fetch("/api/contact", {
@@ -54,14 +56,14 @@ export function initContact(form: HTMLFormElement): void {
       if (res.ok) {
         form.reset();
         started.value = String(Date.now());
-        say("Sent. Thanks, I'll reply to the address you gave.", "ok");
+        say("Message sent. It was accepted for delivery to me, and I'll reply to the address you gave.", "ok");
       } else {
-        say(body.message ?? "The message didn't send. Try again in a minute.", "error");
+        say(body.message ?? "Your message didn't send. Please try again in a few minutes.", "error");
       }
     } catch {
       say("The message didn't send because the connection dropped. Check your connection and try again.", "error");
     } finally {
-      button.disabled = false;
+      button.removeAttribute("aria-disabled");
     }
   });
 }

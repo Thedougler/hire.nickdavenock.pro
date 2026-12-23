@@ -2,9 +2,10 @@
 import Base from "../layouts/Base.astro";
 import { person } from "../data/site";
 ---
-<Base title={`Message sent, ${person.name}`} description="Your message was sent.">
+<Base title={`Message sent, ${person.name}`} description="Your message was accepted for delivery.">
   <main id="main" class="wrap notice">
-    <h1>Sent. I'll reply to the address you gave.</h1>
+    <h1>Message sent.</h1>
+    <p>It was accepted for delivery to me. I'll reply to the address you gave, but I can't promise a reply time.</p>
     <a class="button" href="/">Back to the home page</a>
   </main>
 </Base>

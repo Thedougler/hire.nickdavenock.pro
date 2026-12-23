@@ -1,7 +1,7 @@
 <section id="contact" aria-labelledby="contact-title">
   <div class="wrap contact">
     <h2 id="contact-title">Tell me about the role</h2>
-    <p class="lede">Your message reaches my phone, and I'll reply to the address you give.</p>
+    <p class="lede">Send your message with the address I can reply to.</p>
 
     <form class="form" method="post" action="/api/contact" data-contact data-reveal novalidate>
       <div class="field">
@@ -30,25 +30,8 @@
 </section>
 
 <style>
+  /* The form's own styles are in global.css, because the server's page for a failed send uses them too. */
   .contact { padding-bottom: var(--space-xl); }
-  .form { display: grid; gap: var(--space-m); max-width: 44rem; }
-  @media (min-width: 40rem) { .form { grid-template-columns: 1fr 1fr; } .full { grid-column: 1 / -1; } }
-  .field { display: grid; gap: 0.4rem; }
-  label { font-weight: 550; font-size: var(--step--1); }
-  input, textarea {
-    font: inherit; color: var(--ink); background: var(--raise);
-    border: 1px solid transparent; border-radius: var(--radius); padding: 0.75em 0.9em; width: 100%;
-    transition: border-color 150ms, background-color 150ms;
-  }
-  input:hover, textarea:hover { border-color: var(--line); }
-  input:focus-visible, textarea:focus-visible { outline: none; border-color: var(--ink); background: var(--bg); }
-  input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--danger); }
-  textarea { resize: vertical; min-height: 9rem; }
-  .trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
-  .submit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-m); }
-  .status { color: var(--muted); }
-  .status[data-kind="ok"] { color: var(--up); }
-  .status[data-kind="error"] { color: var(--danger); }
 </style>
 
 <script>

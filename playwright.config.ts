@@ -2,7 +2,8 @@ import { availableParallelism } from "node:os";
 import { defineConfig, devices } from "@playwright/test";
 
 // Browser tests run against the real Go server serving the production build (`mise run build` first), never a dev
-// server, so what is tested is what ships. Two sizes: a phone and a desktop.
+// server, so what is tested is what ships. Two sizes: a phone and a desktop. The server's contact form posts to a fake
+// Alertmanager (tests/e2e/alertmanager.mjs), so no message reaches anyone.
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
@@ -25,10 +26,19 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 900 } } },
     { name: "phone", use: { ...devices["Pixel 7"] } },
   ],
-  webServer: {
-    command: "./server/portfolio -addr 127.0.0.1:4180 -admin 127.0.0.1:4181",
-    url: "http://127.0.0.1:4181/healthz",
-    reuseExistingServer: !process.env.CI,
-    timeout: 20_000,
-  },
+  webServer: [
+    {
+      command: "node tests/e2e/alertmanager.mjs",
+      port: 4182,
+      reuseExistingServer: !process.env.CI,
+      timeout: 20_000,
+    },
+    {
+      command: "./server/portfolio -addr 127.0.0.1:4180 -admin 127.0.0.1:4181",
+      url: "http://127.0.0.1:4181/healthz",
+      env: { ALERTMANAGER_URL: "http://127.0.0.1:4182" },
+      reuseExistingServer: !process.env.CI,
+      timeout: 20_000,
+    },
+  ],
 });

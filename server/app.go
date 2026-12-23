@@ -45,7 +45,7 @@ func newApp(cfg config, site fs.FS, logger *slog.Logger) (*app, error) {
 		metrics: m,
 		reg:     reg,
 		live:    newLiveFigures(cfg.prometheusURL, 30*time.Second),
-		contact: newContactRelay(cfg.alertmanagerURL, logger, m),
+		contact: newContactRelay(cfg.alertmanagerURL, siteStyles(s), logger, m),
 		rum:     newRUM(m),
 		flags:   newFeatureFlags(cfg.flagsURL, 15*time.Second),
 		llm:     newClusterLLM(cfg.llmURL, site),
