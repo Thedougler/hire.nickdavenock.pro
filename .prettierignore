@@ -7,6 +7,9 @@
 # The prose rules `setup:vale` downloads.
 .vale/
 
+# Impeccable writes these, and its live mode adds runtime state that Git ignores.
+.impeccable/
+
 # repo-template's files. Reformatted here, they would conflict with its next update.
 .claude/
 .config/
