@@ -15,11 +15,11 @@ import (
 // Documentation for the language models' answers, from Context7's Search API (context7.com/docs/search-api): one GET
 // with the visitor's question returns the best-matching documentation snippets as plain text, ready for a prompt.
 // It grounds answers about the tools Nick uses in their docs rather than the model's memory. The cluster model gets
-// it in its prompt (/api/chat); the browser's model asks for it through GET /api/docs. Both share one cache and budget.
+// it in its prompt (/api/chat); the browser's model asks for it through GET /api/docs. Both share one cache and quota.
 //
-// It is a nicety, never a dependency. The free plan allows 1,000 calls a month, so the server spends at most
+// It is optional: every answer works without it. The free plan allows 1,000 calls a month, so the server spends at most
 // docsPerDay a UTC day and keeps each answer for docsTTL (documentation rarely changes), in at most docsCacheSize
-// entries so a stream of unique questions can't grow memory. Without a key, with the day's budget spent, or when
+// entries so a stream of unique questions can't grow memory. Without a key, with the day's quota spent, or when
 // Context7 is slow or failing, the model answers without documentation.
 const (
 	docsPerDay    = 30
@@ -76,7 +76,7 @@ func (d *docSearch) lookup(ctx context.Context, question string) (string, error)
 		d.mu.Unlock()
 		return e.text, nil
 	}
-	// Reserve the call before making it, so concurrent questions can't overspend the day's budget.
+	// Reserve the call before making it, so concurrent questions can't exceed the day's quota.
 	if day := now.UTC().Format(time.DateOnly); day != d.day {
 		d.day, d.spent = day, 0
 	}
@@ -153,7 +153,7 @@ func (d *docSearch) search(ctx context.Context, question string) (string, error)
 }
 
 // handleDocs gives the browser's language model the same documentation the cluster's gets, from the same cache and
-// budget. Having none is a normal answer, never an error: the page then answers without documentation.
+// quota. Having none is a normal answer, never an error: the page then answers without documentation.
 func (a *app) handleDocs(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	if q == "" || utf8.RuneCountInString(q) > maxQuestion {

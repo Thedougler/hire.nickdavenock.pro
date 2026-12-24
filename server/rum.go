@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// Real-user measurement. Browsers post one page view and their Web Vitals; nothing is stored per visitor. Distinct
+// Real user monitoring (RUM). Browsers post one page view and their Web Vitals; nothing is stored per visitor. Distinct
 // visitors are counted with a salted hash of address and user agent whose salt is random and replaced every UTC day,
 // so yesterday's hashes cannot be linked to today's and no cookie is needed.
 
@@ -65,7 +65,8 @@ func device(width float64) string {
 	}
 }
 
-// referrerLabel keeps the referrer label set bounded: the first maxReferrers hosts are kept, later ones are "other".
+// referrerLabel keeps the referrer label's cardinality bounded: the first maxReferrers hosts are kept, later ones are
+// "other".
 func (c *rumCollector) referrerLabel(host string) string {
 	host = strings.ToLower(strings.TrimPrefix(host, "www."))
 	if host == "" {

@@ -574,7 +574,7 @@ test.describe("visual", () => {
   test("whole page", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     // The font uses font-display: optional, so a busy runner can miss its ~100 ms window and keep the fallback, which
-    // wraps differently (the phone page grows 295 px). The snapshot is of the layout, not the loading policy, so it
+    // wraps differently (the phone page grows 295 px). The screenshot is of the layout, not the loading policy, so it
     // asks for the font with `block`, which waits for it.
     await page.route("/", async (route) => {
       const res = await route.fetch();

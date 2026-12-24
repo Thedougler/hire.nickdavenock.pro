@@ -6,7 +6,7 @@
 #          precompressed, embedded in the server.
 #   final  distroless static, which has the CA certificates that HTTPS to GitHub and Context7 needs, plus one static
 #          binary, run as a non-root user. Renovate updates its digest.
-#   smoke  runs the binary's own -smoke check inside the final image.
+#   smoke  runs the binary's own smoke test (-smoke) inside the final image.
 
 FROM docker.io/library/buildpack-deps:trixie@sha256:9ee2912b56201d736f585ef31f2ded84cd003b072c500d771d754d02c7f66dcc AS build
 COPY --from=ghcr.io/jdx/mise:2026.12.16@sha256:56408e625c655ac0a9ae581fbfc88f986ac84c2493baa4ece90601d526d872e9 /usr/local/bin/mise /usr/local/bin/mise

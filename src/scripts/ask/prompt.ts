@@ -1,7 +1,7 @@
-// The language models' instructions. The model in the browser gets the passages search picked; the one on the cluster
-// gets the page's copy (prompt.json), my repositories' descriptions, the live figures and documentation from Context7.
-// Neither sees a question that has no matching passage, and both are told to add nothing the notes don't say. Pure,
-// so tests and workers share it.
+// The rules in both language models' system prompts. The model in the browser gets the passages search picked; the one
+// on the cluster gets the page's copy (prompt.json), my repositories' descriptions, the live figures and documentation
+// from Context7. Neither sees a question that has no matching passage, and both are told to add nothing the passages
+// (the prompt calls them notes) don't say. Pure, so tests and workers share it.
 export const GENERATOR = { id: "onnx-community/Qwen3.5-0.8B-Text-ONNX", name: "Qwen3.5 0.8B" };
 
 export type Note = { topic: string; text: string };

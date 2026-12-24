@@ -32,7 +32,8 @@ export function fetchLive(): Promise<LiveFigures | null> {
 export const has = (f: LiveFigures, k: LiveKey): boolean => typeof f[k] === "number" && Number.isFinite(f[k]);
 
 const whole = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
-// Uptime keeps two decimals, since the interesting part of 99.9x% is the last digit; a perfect week reads 100%.
+// The 7-day share of service checks that passed, which the page labels "uptime", keeps two decimals, since the
+// interesting part of 99.9x% is the last digit; a perfect week reads 100%.
 export const percent = (r: number, digits = 2): string => `${Number((r * 100).toFixed(digits))}%`;
 
 export type Stat = { id: string; value: string; label: string };

@@ -1,6 +1,6 @@
 // Command portfolio serves hire.nickdavenock.pro: the Astro build embedded in the binary, plus a small API for the
-// live request trace, the public cluster figures, Nick's GitHub figures, the cluster's language model, real-user
-// metrics and the contact form.
+// live request trace, the public cluster figures, Nick's GitHub figures, the cluster's language model, real user
+// monitoring and the contact form.
 //
 // Two listeners: the site on -addr (what the gateway and tunnel reach) and -admin for /healthz and /metrics (what
 // Prometheus and the kubelet reach), so metrics never face the internet.
@@ -94,8 +94,9 @@ func main() {
 	case err := <-errs:
 		logger.Error("listener failed", "err", err)
 	}
-	// Stop taking requests and exit once the in-flight ones have finished. The kubelet ends a pod that is still running
-	// after its termination grace period; stop() makes a second signal end the process at once anywhere else.
+	// Graceful shutdown: take no more requests and exit once the in-flight ones have finished. The kubelet ends a pod
+	// that is still running after its termination grace period; stop() makes a second signal end the process at once
+	// anywhere else.
 	stop()
 	drain(servers)
 }

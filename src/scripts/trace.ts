@@ -7,7 +7,7 @@ export type Trace = {
   edge: string | null; // Cloudflare data-centre code from the CF-Ray header, null off Cloudflare
   nodes: number | null; // machines in the cluster, from the public showcase figures
   serverMicros: number; // time the server spent on the trace request itself
-  roundTripMs: number; // measured in the browser
+  roundTripMs: number; // the request's latency measured in the browser: network, any new connection and server time
 };
 
 export async function fetchTrace(fetchImpl: typeof fetch = fetch): Promise<Trace | null> {

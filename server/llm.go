@@ -38,7 +38,7 @@ type clusterLLM struct {
 	base    string
 	client  *http.Client // health checks; answers use the request's context instead of a fixed timeout
 	stream  *http.Client
-	system  string // the instructions and the page's notes: the prompt's fixed prefix, so the server's prompt cache reuses it
+	system  string // SYSTEM and the page's passages: the prompt's fixed prefix, so the server's prompt cache reuses it
 	limiter *limiter
 	now     func() time.Time
 
@@ -47,7 +47,7 @@ type clusterLLM struct {
 	model   string // the first model the server lists; empty while it doesn't answer
 }
 
-// newClusterLLM reads the instructions and notes from the embedded build. Without LLM_URL or prompt.json there is no
+// newClusterLLM reads SYSTEM and the page's passages from the embedded build. Without LLM_URL or prompt.json there is no
 // cluster model.
 func newClusterLLM(base string, site fs.FS) *clusterLLM {
 	l := &clusterLLM{
@@ -77,8 +77,8 @@ func newClusterLLM(base string, site fs.FS) *clusterLLM {
 	return l
 }
 
-// systemPrompt is the fixed instructions and notes, then the repositories. GitHub's list changes at most hourly and
-// comes last, so the notes stay a prefix the model server's prompt cache can reuse.
+// systemPrompt is SYSTEM and the page's passages, then the repositories. GitHub's list changes at most hourly and
+// comes last, so the passages stay a prefix the model server's prompt cache can reuse.
 func (l *clusterLLM) systemPrompt(github *githubFacts) string {
 	if github == nil || github.note == "" {
 		return l.system

@@ -102,7 +102,7 @@ func TestStaticServing(t *testing.T) {
 	}
 }
 
-// The smoke check makes no outbound call, so this is what stops an image that can't verify GitHub or Context7.
+// The smoke test makes no outbound call, so this is what stops an image that can't verify GitHub or Context7.
 func TestSmokeNeedsCACertificates(t *testing.T) {
 	ca := httptest.NewTLSServer(http.NotFoundHandler())
 	defer ca.Close()
@@ -1473,7 +1473,7 @@ func TestChatAnswersWithoutDocumentation(t *testing.T) {
 	spent.docs.day, spent.docs.spent = time.Unix(clock.Load(), 0).UTC().Format(time.DateOnly), docsPerDay
 	rec = postChat(spent.siteHandler(), `{"question":"How are backups done?","preview":true}`, "203.0.113.22")
 	if rec.Code != 200 || spentCalls.Load() != 0 || strings.Contains(lastChat(t, got).Messages[1].Content, "Documentation:") {
-		t.Errorf("budget spent: %d, %d calls", rec.Code, spentCalls.Load())
+		t.Errorf("quota spent: %d, %d calls", rec.Code, spentCalls.Load())
 	}
 }
 
@@ -1505,11 +1505,11 @@ func TestDocsCacheLastsAWeekWithinADailyBudget(t *testing.T) {
 		d.lookup(ctx, "question "+itoa(i))
 	}
 	if text, _ := d.lookup(ctx, "one too many"); text != "" || calls.Load() != docsPerDay+1 {
-		t.Errorf("the day's budget must cap the misses: %q, %d calls", text, calls.Load())
+		t.Errorf("the day's quota must cap the misses: %q, %d calls", text, calls.Load())
 	}
 	clock.Add(day)
 	if text, _ := d.lookup(ctx, "one too many"); text != "Docs." {
-		t.Error("a new UTC day must restore the budget")
+		t.Error("a new UTC day must restore the quota")
 	}
 }
 

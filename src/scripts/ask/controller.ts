@@ -1,11 +1,12 @@
-// Wires the AI section. Every question is routed first (lookupSource): by keyword, whose curated words are precise for
-// short figure sentences, and, when no keyword matches, by meaning once the embedding model has loaded by itself
-// (about a screen before the section). A question whose figure is still loading waits for it, and one whose figure
-// didn't arrive says so, whichever heading is chosen. The radio headings choose what happens next:
+// Wires the AI section. Every question is routed first (lookupSource): by keyword search, whose curated words are precise
+// for short figure sentences, and, when no keyword matches, by semantic search once the embedding model has loaded by
+// itself (one viewport height before the section). A question whose figure is still loading waits for it, and one whose
+// figure didn't arrive says so, whichever heading is chosen. The radio headings choose what happens next:
 // - lookup ("When not to generate"): objective data only, the live figures and my GitHub account, word for word. A
 //   how or why question has no figure to answer it, and is handed to a language model when one is available;
 // - browser: a language model on the visitor's GPU writes the answer from the passages search found, the page's copy
-//   included. Its heading appears when the browser has a WebGPU adapter; its worker loads when the visitor asks;
+//   included (retrieval-augmented generation). Its heading appears when the browser has a WebGPU adapter; its worker
+//   loads when the visitor asks;
 // - cluster: the language model on my cluster (/api/chat). Its heading appears only while the cluster-llm flag is on
 //   and the model is answering (the server checks both).
 import { fetchLive } from "../live";
@@ -133,7 +134,7 @@ function renderMissing(target: HTMLElement, kind: "loading" | "unavailable", sou
 type Writing = { box: HTMLElement; text: HTMLElement; meta: HTMLElement };
 
 // An answer a language model is about to write: the text fills in as tokens arrive. The browser's model shows the
-// notes it was given underneath, so every sentence can be checked against what I actually wrote.
+// passages it was given underneath, so every sentence can be checked against what I actually wrote.
 function renderWriting(target: HTMLElement, meta: string, notes: Passage[] = []): Writing {
   target.replaceChildren();
   const box = el("div", "answer");
@@ -221,7 +222,7 @@ export function initAsk(root: HTMLElement): void {
   let embedder: Worker | null = null;
   const vectors = new Map<string, number[]>();
   let embedding = false; // passages are being embedded
-  let semantic = false; // they have been, so questions can be ranked by meaning
+  let semantic = false; // they have been, so semantic search can rank questions
   let generator: Worker | null = null;
   let generatorReady = false;
   let nextId = 1;
@@ -518,7 +519,7 @@ export function initAsk(root: HTMLElement): void {
   generateRow.start.addEventListener("click", startGenerator);
 
   if (canAutoLoad(navigator)) {
-    // The bottom margin of one viewport height starts the download a screen before the section comes into view.
+    // The bottom margin of one viewport height starts the download that far before the section comes into view.
     const near = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;

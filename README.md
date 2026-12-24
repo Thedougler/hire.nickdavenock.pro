@@ -7,17 +7,19 @@ served from his homelab's Kubernetes cluster.
 
 - **Site** (`src/`): a static, mobile-first Astro site. Each interactive section loads its own small script.
   - The hero says in one sentence which pod answered, and the homelab section draws the path the visit took
-    (`/api/trace`), from the Cloudflare location to the pod. It's an accessible tab list that lights up hop by hop.
+    (`/api/trace`), from the Cloudflare data centre to the pod. It's an accessible tab list that lights up hop by hop.
   - The projects section has three case studies and two smaller contributions, written in `src/data/site.ts` and readable
     without JavaScript. GitHub (`/api/github`) adds each featured pull request's state, the pinned repositories and other
     recent pull requests.
-  - The homelab section shows live reliability figures (`/api/live`): 7-day uptime, machines up, response time,
-    deploys, CI jobs and merged pull requests.
+  - The homelab section shows live reliability figures (`/api/live`). What the page labels "uptime" is the average share
+    of service checks that passed over 7 days. The others are machines up, response time, deploys, CI jobs and merged
+    pull requests.
   - The section "I can put AI to work" quotes the cluster's live public figures (`/api/live`) and Nick's GitHub
     (`/api/github`) word for word. Keyword search works at once. An embedding model (`Xenova/bge-small-en-v1.5`) loads
-    by itself near the section and finds answers by meaning, in the browser through Transformers.js.
+    by itself near the section and adds semantic search, in the browser through Transformers.js.
   - Where the browser has WebGPU, a language model (`Qwen3.5 0.8B`) can write the answer on the visitor's GPU from the
-    passages search found. It downloads only when the visitor presses its button.
+    passages search found, which is retrieval-augmented generation (RAG). It downloads only when the visitor presses its
+    button.
   - The `cluster-llm` feature flag turns on a language model on the cluster (`/api/chat`). `/api/flags` reports it as
     `clusterLlm`, true only while the flag is on and the model answers. Open the site with `?preview=on` to become a
     preview visitor, who can get flagged features before everyone else (remembered in that browser), and
@@ -57,8 +59,8 @@ ticked. It renders them on the CI runner and pushes them to the branch `update-v
 ## Deploy
 
 `.github/workflows/image.yml` calls homelab-ops' shared `app-image.yml`. It builds the Dockerfile on the cluster's
-BuildKit, and the build runs the unit tests and the binary's `-smoke` check before anything is pushed. A push to `main`
-publishes a release tag. Flux image automation in homelab-ops then pins its digest and rolls it out. Each open pull
+BuildKit, and the build runs the unit tests and the binary's smoke test (`-smoke`) before anything is pushed. A push to
+`main` publishes a release tag. Flux image automation in homelab-ops then pins its digest and rolls it out. Each open pull
 request also gets a preview on the LAN and tailnet.
 
 The image is `gcr.io/distroless/static-debian13:nonroot` plus the binary. The base brings the CA certificates that the

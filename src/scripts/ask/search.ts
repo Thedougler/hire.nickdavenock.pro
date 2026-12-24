@@ -434,7 +434,7 @@ const plain = (question: string) =>
     .trim()
     .replace(/\s+/g, " ");
 
-// Routes a question by its words, before any ranking by meaning: an example to its own fact, any other to the best
+// Routes a question by its words, before any semantic ranking: an example to its own fact, any other to the best
 // match among the facts, the gaps and `copy` (the page's copy, for the language models). Null means that nothing here
 // covers it. While a feed is loading that can't be known yet, so the question waits for it.
 export function lookupSource(question: string, states: SourceStates, copy: Passage[] = []): Lookup | null {

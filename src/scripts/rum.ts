@@ -1,4 +1,4 @@
-// Real-user measurement, sent to this site's own server (no third party, no cookies): one page view, then each Core
+// Real user monitoring (RUM), sent to this site's own server (no third party, no cookies): one page view, then each Core
 // Web Vital as the browser settles it. The server turns these into Prometheus metrics.
 import { onCLS, onFCP, onINP, onLCP, onTTFB, type Metric } from "web-vitals";
 

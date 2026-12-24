@@ -11,7 +11,7 @@ import { person } from "../../src/data/site";
 const MODEL_STALLED = 180_000;
 test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
 
-test("the AI model loads by itself near the AI section and answers by meaning", async ({ page }, testInfo) => {
+test("the AI model loads by itself near the AI section and answers by semantic search", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "one size is enough for the model");
   test.setTimeout(MODEL_STALLED);
   await page.route("**/api/github", (r) => r.fulfill({ json: GITHUB }));

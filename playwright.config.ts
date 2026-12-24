@@ -12,7 +12,7 @@ export default defineConfig({
   // screenshots miss their deadline.
   workers: process.env.CI ? Number(process.env.OMP_NUM_THREADS) || availableParallelism() : undefined,
   forbidOnly: !!process.env.CI,
-  // No retries: a test that passes on a second try failed on the same code, and a retry would hide it.
+  // No retries: a retry would hide a flaky test, one that fails and passes on the same code.
   retries: 0,
   reporter: [["list"], ["html", { open: "never" }]],
   snapshotPathTemplate: "tests/e2e/__screenshots__/{projectName}/{arg}{ext}",
