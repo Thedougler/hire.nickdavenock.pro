@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { person } from "../../src/data/site";
-import { GITHUB, open } from "./fixtures";
+import { GITHUB, open, settledModel } from "./fixtures";
 
 // Waits for the page to come to rest: the trace lit up and every finite, time-driven animation and transition ended.
 // The hero's trace sentence fades in after it arrives, and axe reads half-faded text as low contrast. The header's
@@ -19,11 +19,22 @@ async function settled(page: Page) {
   );
 }
 
+// Waits until everything that arrives after the first paint has, for a page opened with `open`'s own feeds: what the two
+// feeds fill in, the fonts, then `settled`.
+async function loaded(page: Page) {
+  await expect(page.locator('[data-stats] [data-stat="uptime"]')).toBeAttached();
+  await expect(page.locator('[data-stats] [data-stat="commits"]')).toBeAttached();
+  await expect(page.locator('#work li:has(a[href$="pull/134"])')).toContainText(/\bopen\b/i);
+  await expect(page.locator("[data-projects] h3")).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await settled(page);
+}
+
 test("the page loads with no errors and names Nick", async ({ page }) => {
   const errors = await open(page);
   await expect(page).toHaveTitle(/Nick Davenock/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await loaded(page);
   expect(errors).toEqual([]);
 });
 
@@ -39,8 +50,7 @@ test("no serious accessibility problems", async ({ page }) => {
   // Live figures fade in; mid-fade text has less contrast than it settles at, so check the settled page.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
-  await page.waitForLoadState("networkidle");
-  await settled(page);
+  await loaded(page);
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
@@ -353,8 +363,11 @@ test("the lookup answers from live data, word for word, and says when no figure 
 });
 
 test("in a browser without WebGPU and with the cluster's flag off, only the lookup shows", async ({ page }) => {
+  const flags = page.waitForResponse("**/api/flags*");
   await open(page);
-  await page.waitForLoadState("networkidle");
+  await (await flags).finished();
+  // The page has read its answer by the time a later request of its own has been answered.
+  await page.evaluate(() => fetch("/api/flags").then((r) => r.json()));
   await expect(page.locator('[data-panel="lookup"]')).toBeVisible();
   await expect(page.locator("[data-modes]")).toBeHidden();
   await expect(page.locator('[data-panel="cluster"]')).toBeHidden();
@@ -413,12 +426,13 @@ test("the cluster's language model appears once its flag is on, for a preview vi
 test("the AI model falls back to keywords when it can't load", async ({ page }) => {
   await open(page);
   await page.locator("#ai").scrollIntoViewIfNeeded();
-  await expect(page.locator('[data-model="embed"] [data-state]')).toContainText("Couldn't start", { timeout: 30_000 });
+  await expect(await settledModel(page)).toContainText("Couldn't start");
   await page.getByRole("button", { name: "What's the uptime this week?" }).click();
   await expect(page.locator("[data-ask-result]")).toContainText("99.94% of service checks passed");
 });
 
 test("the contact form validates and sends", async ({ page }) => {
+  await openedAMinuteAgo(page);
   await open(page);
   await useOwnAddress(page.context());
   const form = page.locator("[data-contact]");
@@ -428,8 +442,6 @@ test("the contact form validates and sends", async ({ page }) => {
   await form.getByLabel("Your name").fill("Ada Lovelace");
   await form.getByLabel("Your email").fill("ada@example.com");
   await form.getByLabel("Message").fill("We have a platform engineering role you'd be great for.");
-  // The server drops messages sent faster than a person could type; wait past that.
-  await page.waitForTimeout(2600);
   await form.getByRole("button", { name: "Send message" }).click();
   await expect(form.getByRole("status")).toHaveText(
     "Message sent. It was accepted for delivery to me, and I'll reply to the address you gave.",
@@ -437,6 +449,7 @@ test("the contact form validates and sends", async ({ page }) => {
 });
 
 test("a failed send keeps the message, keeps focus and can be retried", async ({ page }) => {
+  await openedAMinuteAgo(page);
   await open(page);
   await useOwnAddress(page.context());
   const form = page.locator("[data-contact]");
@@ -444,8 +457,6 @@ test("a failed send keeps the message, keeps focus and can be retried", async ({
   await form.getByLabel("Your name").fill("Ada Lovelace");
   await form.getByLabel("Your email").fill("ada@example.com");
   await form.getByLabel("Message").fill("We have a platform engineering role. simulate relay failure");
-  // The server drops messages sent faster than a person could type; wait past that.
-  await page.waitForTimeout(2600);
   await form.getByLabel("Message").focus();
   await page.keyboard.press("Tab");
   await expect(submit).toBeFocused();
@@ -496,6 +507,13 @@ test("without JavaScript a failed send shows the filled-in form and can be retri
   }
 });
 
+// The server refuses a message sent sooner after the form appeared than a person could type it (minFillTime in
+// server/contact.go). The form reports when it appeared by the page's clock, so that clock reads a minute ago.
+// Context7: /microsoft/playwright, "clock.setFixedTime"
+async function openedAMinuteAgo(page: Page) {
+  await page.clock.setFixedTime(Date.now() - 60_000);
+}
+
 // The server rate-limits each address and the two projects share one server, so every context sends from an address of
 // its own: a random one per run, so a rerun inside the limit's window is not counted against an earlier run.
 async function useOwnAddress(context: BrowserContext) {
@@ -515,10 +533,9 @@ test("web vitals are reported to the server", async ({ page }) => {
     if (r.url().endsWith("/api/rum")) beacons.push(r.postData() ?? "");
   });
   await open(page);
-  await page.waitForLoadState("networkidle");
+  await expect.poll(() => beacons.some((b) => b.includes('"kind":"view"'))).toBe(true);
   await page.getByRole("link", { name: "Tell me about the role" }).click(); // an interaction, so INP can settle
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await expect.poll(() => beacons.some((b) => b.includes('"kind":"view"'))).toBe(true);
   await expect.poll(() => beacons.some((b) => b.includes('"name":"TTFB"'))).toBe(true);
 });
 
@@ -533,16 +550,24 @@ test("the layout doesn't shift while loading on a slow phone connection", async 
   });
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   await page.addInitScript(() => {
-    (window as unknown as { cls: number }).cls = 0;
-    new PerformanceObserver((list) => {
-      for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) {
-        if (!e.hadRecentInput) (window as unknown as { cls: number }).cls += e.value;
+    let cls = 0;
+    const add = (entries: PerformanceEntryList) => {
+      for (const e of entries as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) {
+        if (!e.hadRecentInput) cls += e.value;
       }
-    }).observe({ type: "layout-shift", buffered: true });
+    };
+    const observer = new PerformanceObserver((list) => add(list.getEntries()));
+    observer.observe({ type: "layout-shift", buffered: true });
+    // A shift is reported with the frame that paints it, so the total is read once a frame has been painted.
+    (window as unknown as { cls: () => Promise<number> }).cls = async () => {
+      for (let frame = 0; frame < 2; frame++) await new Promise(requestAnimationFrame);
+      add(observer.takeRecords());
+      return cls;
+    };
   });
   await open(page);
-  await page.waitForTimeout(6000);
-  expect(await page.evaluate(() => (window as unknown as { cls: number }).cls)).toBeLessThan(0.01);
+  await loaded(page);
+  expect(await page.evaluate(() => (window as unknown as { cls: () => Promise<number> }).cls())).toBeLessThan(0.01);
 });
 
 test.describe("visual", () => {
@@ -565,9 +590,7 @@ test.describe("visual", () => {
       });
     });
     await open(page);
-    await page.waitForLoadState("networkidle");
-    await page.evaluate(() => document.fonts.ready);
-    await settled(page);
+    await loaded(page);
     // One screenshot of the page at rest, compared with the baseline. `toHaveScreenshot` instead shoots until two
     // consecutive shots match within its 5 s expect timeout; a full-page shot on a CPU-starved runner took longer than
     // that and failed a page that had not changed (CI run 50687415411, passed on retry). The page's own signals above

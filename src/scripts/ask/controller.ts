@@ -289,6 +289,16 @@ export function initAsk(root: HTMLElement): void {
     const q = question.trim();
     if (!q) return;
     const ticket = ++current;
+    // On the result until this question's answer is in place, or couldn't be: a slow answer looks like an old one otherwise.
+    result.dataset.answering = "";
+    try {
+      await answerWith(q, ticket);
+    } finally {
+      if (ticket === current) delete result.dataset.answering;
+    }
+  }
+
+  async function answerWith(q: string, ticket: number) {
     waiting = null;
     writing = null;
     clusterCall?.abort();

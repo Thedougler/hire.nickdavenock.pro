@@ -2,20 +2,24 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"html"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/fstest"
+	"testing/synctest"
 	"time"
 	"unicode/utf8"
 
@@ -337,15 +341,114 @@ func TestContactValidationAndRateLimit(t *testing.T) {
 	}
 }
 
+// limitPassesOn is a transport whose time limit passes when its channel receives, in place of the client's own timer.
+type limitPassesOn <-chan struct{}
+
+func (passed limitPassesOn) RoundTrip(r *http.Request) (*http.Response, error) {
+	ctx, cancel := context.WithCancelCause(r.Context())
+	defer cancel(nil)
+	go func() {
+		select {
+		case <-passed:
+			cancel(context.DeadlineExceeded)
+		case <-ctx.Done():
+		}
+	}()
+	return http.DefaultTransport.RoundTrip(r.WithContext(ctx))
+}
+
+// pipeListener serves in-process connections, which a synctest bubble can see are idle; a loopback socket's it can't.
+// Context7: /golang/go, "testing/synctest net.Pipe http"
+type pipeListener struct {
+	conns  chan net.Conn
+	closed chan struct{}
+	close  func()
+}
+
+func newPipeListener() *pipeListener {
+	l := &pipeListener{conns: make(chan net.Conn), closed: make(chan struct{})}
+	l.close = sync.OnceFunc(func() { close(l.closed) })
+	return l
+}
+
+func (l *pipeListener) Close() error   { l.close(); return nil }
+func (l *pipeListener) Addr() net.Addr { return &net.UnixAddr{Name: "pipe"} }
+func (l *pipeListener) Accept() (net.Conn, error) {
+	select {
+	case c := <-l.conns:
+		return c, nil
+	case <-l.closed:
+		return nil, net.ErrClosed
+	}
+}
+
+func (l *pipeListener) dial(context.Context, string, string) (net.Conn, error) {
+	server, client := net.Pipe()
+	select {
+	case l.conns <- server:
+		return client, nil
+	case <-l.closed:
+		return nil, net.ErrClosed
+	}
+}
+
+func TestDrainRefusesNewRequestsEverywhereWhileOneFinishes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		held := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-release })
+		listeners := []*pipeListener{newPipeListener(), newPipeListener()}
+		var servers []*http.Server
+		get := func(l *pipeListener) (int, error) {
+			res, err := (&http.Transport{DialContext: l.dial, DisableKeepAlives: true}).RoundTrip(httptest.NewRequest(http.MethodGet, "http://test/", nil))
+			if err != nil {
+				return 0, err
+			}
+			return res.StatusCode, res.Body.Close()
+		}
+		for _, l := range listeners {
+			s := &http.Server{Handler: held}
+			servers = append(servers, s)
+			go func() { _ = s.Serve(l) }()
+		}
+		status, drained := make(chan int, 1), make(chan struct{})
+		go func() { code, _ := get(listeners[0]); status <- code }()
+		synctest.Wait() // the request is in flight
+		go func() { drain(servers); close(drained) }()
+		synctest.Wait() // drain is waiting for it
+		select {
+		case <-drained:
+			t.Error("drained with a request still in flight")
+		default:
+		}
+		for i, l := range listeners {
+			select {
+			case <-l.closed:
+				if _, err := get(l); err == nil {
+					t.Errorf("listener %d answered a new request", i)
+				}
+			default:
+				t.Errorf("listener %d still accepts requests", i)
+			}
+		}
+		close(release)
+		if code := <-status; code != http.StatusOK {
+			t.Errorf("the request in flight got %d", code)
+		}
+		<-drained
+	})
+}
+
 func TestContactDeliveryFailureIsReported(t *testing.T) {
 	const failure = "Your message didn't send. Please try again in a few minutes."
-	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		select {
-		case <-r.Context().Done():
-		case <-time.After(3 * time.Second):
-		}
+	// Accepts each message and never answers: it says when it has read one, then when the client has hung up.
+	received, hungUp := make(chan struct{}), make(chan struct{}, 2)
+	silent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		received <- struct{}{}
+		<-r.Context().Done()
+		hungUp <- struct{}{}
 	}))
-	t.Cleanup(slow.Close)
+	t.Cleanup(silent.Close)
 	refused := httptest.NewServer(http.NotFoundHandler())
 	refusedURL := refused.URL
 	refused.Close()
@@ -359,20 +462,20 @@ func TestContactDeliveryFailureIsReported(t *testing.T) {
 
 	cases := []struct {
 		name, relay string
-		shortClient bool
+		silent      bool
 	}{
 		{"empty relay URL", "", false},
 		{"relay returns 500", failing.URL, false},
 		{"relay redirects to a page that answers 200", redirecting.URL, false},
 		{"connection refused", refusedURL, false},
-		{"relay slower than the client timeout", slow.URL, true},
+		{"relay slower than the client timeout", silent.URL, true},
 	}
 	const ip = "198.51.100.20"
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newTestApp(t, config{alertmanagerURL: tc.relay})
-			if tc.shortClient {
-				a.contact.client.Timeout = 50 * time.Millisecond
+			if tc.silent {
+				a.contact.client.Transport = limitPassesOn(received)
 			}
 			h := a.siteHandler()
 
@@ -410,6 +513,11 @@ func TestContactDeliveryFailureIsReported(t *testing.T) {
 			}
 			if got := testutil.ToFloat64(a.metrics.contact.WithLabelValues("sent")); got != 0 {
 				t.Errorf("sent %v after failed submissions", got)
+			}
+			if tc.silent {
+				for range 2 { // the JSON message and the form post
+					<-hungUp
+				}
 			}
 		})
 	}

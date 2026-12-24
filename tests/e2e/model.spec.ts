@@ -1,29 +1,24 @@
 import { test, expect, type Page } from "@playwright/test";
-import { GITHUB, LIVE } from "./fixtures";
+import { ask, GITHUB, LIVE, settledModel } from "./fixtures";
 import { person } from "../../src/data/site";
 
 // The real in-browser model, end to end: it downloads from the Hugging Face Hub (about 35 MB) and runs on the
 // WebAssembly backend, since CI browsers have no GPU. The WebGPU path uses the same code with another device; the
 // fallback from WebGPU to WebAssembly is covered by the worker's try/catch and by the keyword fallback test.
+// The two tests that run it have no time limit: how long it takes follows the network and the CPU, and the page says
+// when the model runs or couldn't start (settledModel). A stall that sends no event at all, such as a download that stops
+// without an error, is ended by GitHub's own limit on a job (360 minutes).
+// Context7: /github/docs, "jobs.<job_id>.timeout-minutes"
 test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
 
 test("the AI model loads by itself near the AI section and answers by meaning", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "one size is enough for the model");
-  test.setTimeout(180_000);
-  const logs: string[] = [];
-  page.on("console", (m) => logs.push(`${m.type()}: ${m.text()}`));
-  page.on("requestfailed", (r) => logs.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
-  await page.route("**/api/live", (r) => r.fulfill({ json: LIVE }));
+  test.setTimeout(0);
   await page.route("**/api/github", (r) => r.fulfill({ json: GITHUB }));
-  await page.goto("/");
-  await page.locator("#ai").scrollIntoViewIfNeeded();
-  await expect(page.locator('[data-model="embed"] [data-state]'), logs.join("\n")).toContainText("Running on your", {
-    timeout: 150_000,
-  });
+  await openAndWaitForModel(page);
   // No keyword matches any passage: only a model that understands meaning finds the languages I write.
-  await page.getByLabel("Your question").fill("Which tongues do you speak as a developer?");
-  await page.keyboard.press("Enter");
-  await expect(page.locator("[data-ask-result] .answer-topic")).toHaveText("Languages");
+  const result = await ask(page, "Which tongues do you speak as a developer?");
+  expect(await result.locator(".answer-topic").allTextContents()).toEqual(["Languages"]);
 });
 
 // Stands in for the embedding worker only (any worker URL containing "embed"); the generator keeps its real Worker.
@@ -64,32 +59,28 @@ function fakeEmbedWorker(opts: { failQuestion?: boolean; holdFirst?: boolean }) 
   } as unknown as typeof Worker;
 }
 
-async function openAndWaitForModel(page: Page, logs: string[]) {
+async function openAndWaitForModel(page: Page) {
+  const logs: string[] = [];
   page.on("console", (m) => logs.push(`${m.type()}: ${m.text()}`));
   page.on("requestfailed", (r) => logs.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
   await page.route("**/api/live", (r) => r.fulfill({ json: LIVE }));
   await page.goto("/");
   await page.locator("#ai").scrollIntoViewIfNeeded();
-  await expect(page.locator('[data-model="embed"] [data-state]'), logs.join("\n")).toContainText("Running on your", {
-    timeout: 150_000,
-  });
+  await expect(await settledModel(page), logs.join("\n")).toContainText("Running on your");
 }
 
 test("without GitHub, questions about my commits and languages get the unavailable explanation, not a pod count", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "one size is enough for the model");
-  test.setTimeout(180_000);
-  const logs: string[] = [];
+  test.setTimeout(0);
   await page.route("**/api/github", (r) => r.fulfill({ status: 503 }));
-  await openAndWaitForModel(page, logs);
-  const result = page.locator("[data-ask-result]");
-  const input = page.getByLabel("Your question");
+  await openAndWaitForModel(page);
   for (const question of ["How much do you commit?", "What languages do you write?"]) {
-    await input.fill(question);
-    await page.keyboard.press("Enter");
-    await expect(result, `"${question}" should render an answer`).not.toBeEmpty({ timeout: 30_000 });
-    await expect(result, `"${question}" must not answer with the pod count`).not.toContainText(/pods are running/);
+    const result = await ask(page, question);
+    const text = await result.textContent();
+    expect(text, `"${question}" should render an answer`).not.toBe("");
+    expect(text, `"${question}" must not answer with the pod count`).not.toMatch(/pods are running/);
     await expect(
       result.locator(`a[href="${person.github}"]`),
       `"${question}" should explain that GitHub is unavailable, with a link to GitHub`,
@@ -111,12 +102,10 @@ test("with the embedding worker failing on a question, that question still rende
   await page.route("https://huggingface.co/**", (r) => r.abort());
   await page.goto("/");
   await page.locator("#ai").scrollIntoViewIfNeeded();
-  await expect(page.locator('[data-model="embed"] [data-state]')).toContainText("Running on your");
-  await page.getByLabel("Your question").fill("favourite pizza topping");
-  await page.keyboard.press("Enter");
-  await expect(page.locator("[data-ask-result]"), "the failed embedding left the question unanswered").toContainText(
+  await expect(await settledModel(page)).toContainText("Running on your");
+  const result = await ask(page, "favourite pizza topping");
+  expect(await result.textContent(), "the failed embedding left the question unanswered").toContain(
     'No figure answers "favourite pizza topping"',
-    { timeout: 10_000 },
   );
 });
 
@@ -142,18 +131,11 @@ test("a fact that arrives during the embedding's first run is embedded once it f
   await response;
   await expect(page.locator('[data-stats] [data-stat="commits"]'), "the facts never reached the page").toBeAttached();
   await page.evaluate(() => (window as unknown as { __releaseVectors: () => void }).__releaseVectors());
-  await expect
-    .poll(
-      () =>
-        page.evaluate(() =>
-          (window as unknown as { __embeds: string[][] }).__embeds.some((texts) =>
-            texts.some((t) => t.startsWith("Languages. My")),
-          ),
-        ),
-      {
-        message: "the GitHub fact that arrived during the first embedding run was never embedded",
-        timeout: 10_000,
-      },
-    )
-    .toBe(true);
+  // The status line changes only once every passage that has arrived is embedded.
+  await expect(await settledModel(page)).toContainText("Running on your");
+  const embeds = await page.evaluate(() => (window as unknown as { __embeds: string[][] }).__embeds);
+  expect(
+    embeds.flat().some((text) => text.startsWith("Languages. My")),
+    "the GitHub fact that arrived during the first embedding run was never embedded",
+  ).toBe(true);
 });

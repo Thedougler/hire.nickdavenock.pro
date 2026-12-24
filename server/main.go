@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -93,12 +94,19 @@ func main() {
 	case err := <-errs:
 		logger.Error("listener failed", "err", err)
 	}
-	// Stop taking requests, let in-flight ones finish (the pod's termination grace covers this).
-	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
+	// Stop taking requests and exit once the in-flight ones have finished. The kubelet ends a pod that is still running
+	// after its termination grace period; stop() makes a second signal end the process at once anywhere else.
+	stop()
+	drain(servers)
+}
+
+// drain closes every server's listener at once, then returns when all their in-flight requests have finished.
+func drain(servers []*http.Server) {
+	var wg sync.WaitGroup
 	for _, s := range servers {
-		_ = s.Shutdown(shutdown)
+		wg.Go(func() { _ = s.Shutdown(context.Background()) })
 	}
+	wg.Wait()
 }
 
 func newServer(addr string, h http.Handler) *http.Server {

@@ -1,4 +1,4 @@
-import type { Page, Route } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 
 // What /api/live and /api/github answer in production, frozen so every browser test sees the same page.
 export const LIVE = {
@@ -105,4 +105,29 @@ export async function open(page: Page, path = "/", github: (r: Route) => unknown
   await page.route("https://huggingface.co/**", (r) => r.abort());
   await page.goto(path);
   return errors;
+}
+
+// The embedding model's status line, once the page says the model runs or couldn't start, so the caller's assertion says
+// which it was. Loading must begin within Playwright's own assertion limit, and an error the page didn't catch ends the
+// wait at once, because the status line then never changes again.
+// Context7: /microsoft/playwright, "page.pageErrors, page.waitForEvent pageerror"
+export async function settledModel(page: Page): Promise<Locator> {
+  const state = page.locator('[data-model="embed"] [data-state]');
+  const uncaught = page.waitForEvent("pageerror").then((error) => Promise.reject(error));
+  const settled = async () => {
+    const [error] = await page.pageErrors();
+    if (error) throw error;
+    await expect(state, "the embedding model never began to load").not.toHaveText(/^Finds the write-up/);
+    await state.filter({ hasText: /Running on your|Couldn't start/ }).waitFor();
+  };
+  await Promise.race([settled(), uncaught]);
+  return state;
+}
+
+// Asks a question and returns the result once the page has finished answering it, whatever the outcome.
+export async function ask(page: Page, question: string): Promise<Locator> {
+  await page.getByLabel("Your question").fill(question);
+  await page.keyboard.press("Enter");
+  await page.locator("[data-ask-result]:not([data-answering])").waitFor({ state: "attached" });
+  return page.locator("[data-ask-result]");
 }

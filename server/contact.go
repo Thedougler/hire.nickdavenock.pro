@@ -59,6 +59,7 @@ func newContactRelay(alertmanager string, styles template.HTML, log *slog.Logger
 		alertmanager: strings.TrimRight(alertmanager, "/"),
 		styles:       styles,
 		client: &http.Client{
+			// How long a visitor waits before the page says the message didn't send (docs/server.md, POST /api/contact).
 			Timeout: 5 * time.Second,
 			// A redirect is not acceptance. Following one turns the POST into a GET, whose 200 would pass for a delivery.
 			// Context7: /golang/go, "Client CheckRedirect ErrUseLastResponse"

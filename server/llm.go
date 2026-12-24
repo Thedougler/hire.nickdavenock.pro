@@ -253,8 +253,8 @@ func (a *app) handleChat(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"message": "That's a lot of questions at once; try again in a few minutes."})
 		return
 	}
-	// The server's 30 s write timeout suits pages, not a streamed answer: give this one two minutes, and bound the
-	// model's work by the same deadline.
+	// The server's 30 s write timeout suits pages, not a streamed answer: give this one two minutes (docs/server.md,
+	// POST /api/chat), and bound the model's work by the same deadline.
 	deadline := time.Now().Add(2 * time.Minute)
 	_ = http.NewResponseController(w).SetWriteDeadline(deadline)
 	ctx, cancel := context.WithDeadline(r.Context(), deadline)

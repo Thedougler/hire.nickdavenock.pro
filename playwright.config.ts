@@ -28,19 +28,20 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1366, height: 900 } } },
     { name: "phone", use: { ...devices["Pixel 7"] } },
   ],
+  // Each server is ready when its port or health check answers, and a server that exits first fails the run at once. One
+  // that stays alive without answering sends no event, so Playwright's own limit of 60 s ends that wait.
+  // Context7: /microsoft/playwright, "testConfig.webServer timeout"
   webServer: [
     {
       command: "node tests/e2e/alertmanager.mjs",
       port: 4182,
       reuseExistingServer: !process.env.CI,
-      timeout: 20_000,
     },
     {
       command: "./server/portfolio -addr 127.0.0.1:4180 -admin 127.0.0.1:4181",
       url: "http://127.0.0.1:4181/healthz",
       env: { ALERTMANAGER_URL: "http://127.0.0.1:4182" },
       reuseExistingServer: !process.env.CI,
-      timeout: 20_000,
     },
   ],
 });
