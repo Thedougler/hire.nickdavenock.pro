@@ -7,9 +7,10 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
-  // Playwright's default counts the host's cores, but a CI runner pod gets a CPU quota (3 of 24 cores): 12 browsers
-  // on 3 CPUs made full-page screenshots miss their deadline. availableParallelism() follows the cgroup quota.
-  workers: process.env.CI ? availableParallelism() : undefined,
+  // Playwright's default counts the host's cores. A CI runner pod shares them (24 on one node) and has a memory limit, so
+  // it says how many a job counts in OMP_NUM_THREADS, which Node.js doesn't read. Too many browsers made full-page
+  // screenshots miss their deadline.
+  workers: process.env.CI ? Number(process.env.OMP_NUM_THREADS) || availableParallelism() : undefined,
   forbidOnly: !!process.env.CI,
   // No retries: a test that passes on a second try failed on the same code, and a retry would hide it.
   retries: 0,
