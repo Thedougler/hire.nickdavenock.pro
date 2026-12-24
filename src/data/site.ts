@@ -20,7 +20,7 @@ export const about = {
     },
     {
       title: "Fast, with the numbers to show it.",
-      body: "I love squeezing every last ounce of horsepower out of hardware, and I measure before I brag. This page's server answers in microseconds, and CI fails any build whose first view grows past 350 kB.",
+      body: "I love squeezing every last ounce of horsepower out of hardware, and I measure before I brag. This page's server answers in microseconds, and I check with Lighthouse that its first load stays under 350 kB.",
     },
     {
       title: "Resourceful.",
