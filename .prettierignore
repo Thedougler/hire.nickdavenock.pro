@@ -16,3 +16,8 @@
 .markdownlint-cli2.jsonc
 .omp/
 lefthook.yml
+paseo.json
+release-please-config.json
+
+# release-please writes this file on one line in every release pull request, and nothing reformats it there.
+.release-please-manifest.json
