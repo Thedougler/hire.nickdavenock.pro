@@ -5,15 +5,15 @@ import { person } from "../../src/data/site";
 // The real in-browser model, end to end: it downloads from the Hugging Face Hub (about 35 MB) and runs on the
 // WebAssembly backend, since CI browsers have no GPU. The WebGPU path uses the same code with another device; the
 // fallback from WebGPU to WebAssembly is covered by the worker's try/catch and by the keyword fallback test.
-// The two tests that run it have no time limit: how long it takes follows the network and the CPU, and the page says
-// when the model runs or couldn't start (settledModel). A stall that sends no event at all, such as a download that stops
-// without an error, is ended by GitHub's own limit on a job (360 minutes).
-// Context7: /github/docs, "jobs.<job_id>.timeout-minutes"
+// The page says when the model runs or couldn't start (settledModel), and the two tests that run it end on that. The time
+// limit is a fallback for a stall that sends no event, such as a download that stops without an error: the tests took 36 to
+// 66 seconds in ten CI runs in December 2026.
+const MODEL_STALLED = 180_000;
 test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
 
 test("the AI model loads by itself near the AI section and answers by meaning", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "one size is enough for the model");
-  test.setTimeout(0);
+  test.setTimeout(MODEL_STALLED);
   await page.route("**/api/github", (r) => r.fulfill({ json: GITHUB }));
   await openAndWaitForModel(page);
   // No keyword matches any passage: only a model that understands meaning finds the languages I write.
@@ -73,7 +73,7 @@ test("without GitHub, questions about my commits and languages get the unavailab
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "one size is enough for the model");
-  test.setTimeout(0);
+  test.setTimeout(MODEL_STALLED);
   await page.route("**/api/github", (r) => r.fulfill({ status: 503 }));
   await openAndWaitForModel(page);
   for (const question of ["How much do you commit?", "What languages do you write?"]) {
