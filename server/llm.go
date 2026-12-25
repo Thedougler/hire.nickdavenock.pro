@@ -51,10 +51,11 @@ type clusterLLM struct {
 // cluster model.
 func newClusterLLM(base string, site fs.FS) *clusterLLM {
 	l := &clusterLLM{
-		base:    base,
-		client:  &http.Client{Timeout: 2 * time.Second},
-		stream:  &http.Client{},
-		limiter: newLimiter(10, 10*time.Minute, 120, time.Hour),
+		base:   base,
+		client: &http.Client{Timeout: 2 * time.Second},
+		stream: &http.Client{},
+		// Each pod counts its own, so production's two pods together answer 120 an hour.
+		limiter: newLimiter(10, 10*time.Minute, 60, time.Hour),
 		now:     time.Now,
 	}
 	raw, err := fs.ReadFile(site, "prompt.json")

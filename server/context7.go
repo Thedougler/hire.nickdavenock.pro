@@ -17,12 +17,13 @@ import (
 // It grounds answers about the tools Nick uses in their docs rather than the model's memory. The cluster model gets
 // it in its prompt (/api/chat); the browser's model asks for it through GET /api/docs. Both share one cache and quota.
 //
-// It is optional: every answer works without it. The free plan allows 1,000 calls a month, so the server spends at most
-// docsPerDay a UTC day and keeps each answer for docsTTL (documentation rarely changes), in at most docsCacheSize
-// entries so a stream of unique questions can't grow memory. Without a key, with the day's quota spent, or when
-// Context7 is slow or failing, the model answers without documentation.
+// It is optional: every answer works without it. The free plan allows 1,000 calls a month, so each of production's two
+// pods spends at most docsPerDay a UTC day (together 930 in a 31-day month). A pod keeps each answer for docsTTL
+// (documentation rarely changes), in at most docsCacheSize entries so a stream of unique questions can't grow memory.
+// Without a key, with the day's quota spent, or when Context7 is slow or failing, the model answers without
+// documentation.
 const (
-	docsPerDay    = 30
+	docsPerDay    = 15
 	docsTTL       = 7 * 24 * time.Hour
 	docsCacheSize = 500
 	maxDocs       = 6000 // characters added to the cluster model's prompt

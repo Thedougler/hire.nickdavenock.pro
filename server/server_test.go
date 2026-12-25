@@ -251,6 +251,33 @@ func TestLimiter(t *testing.T) {
 	}
 }
 
+// Each pod keeps its own counts, so a limit meant for the whole site is shared between production's two pods.
+func TestTwoPodsStayWithinTheSiteLimits(t *testing.T) {
+	const pods = 2
+	now := time.Unix(1_800_000_000, 0)
+	for _, tc := range []struct {
+		name    string
+		limiter *limiter
+		site    int
+	}{
+		{"contact messages an hour", newContactRelay("", "", nil, nil).limiter, 30},
+		{"chat questions an hour", newClusterLLM("", testSite()).limiter, 120},
+	} {
+		perPod := 0
+		for i := range tc.site + 1 {
+			if tc.limiter.allow("visitor "+itoa(i), now) {
+				perPod++
+			}
+		}
+		if perPod*pods != tc.site {
+			t.Errorf("%s: %d pods allow %d, want %d", tc.name, pods, perPod*pods, tc.site)
+		}
+	}
+	if month := docsPerDay * pods * 31; month > 1000 {
+		t.Errorf("%d pods can make %d Context7 calls a month; the free plan has 1,000", pods, month)
+	}
+}
+
 type fakeAlertmanager struct {
 	*httptest.Server
 	got   atomic.Int32

@@ -67,7 +67,8 @@ func newContactRelay(alertmanager string, styles template.HTML, log *slog.Logger
 		},
 		log:     log,
 		metrics: m,
-		limiter: newLimiter(3, 10*time.Minute, 30, time.Hour),
+		// Each pod counts its own, so production's two pods together accept 30 an hour.
+		limiter: newLimiter(3, 10*time.Minute, 15, time.Hour),
 		now:     time.Now,
 	}
 }
