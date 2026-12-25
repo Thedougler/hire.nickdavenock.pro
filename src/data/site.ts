@@ -87,6 +87,46 @@ export const capabilities = [
   },
 ];
 
+// How I decide what a model may do, and what I do about where models go wrong. In Nick's words (2026-12-24), and as the
+// software factory in homelab-ops works: merge_gate.py, releases.py and Flux call no model; a red run's tests must fail
+// before another run writes the code (check-tests.sh); two fixes for one cause, then the work waits; a run takes one
+// issue, with its context gathered by a script; the agent has no GitHub credential; a one-way door is a draft for Nick.
+export const ai = {
+  lede: "A chatbot will usually tell you your idea is a good one, so I decide first what a model may do and how its work gets checked.",
+  split: [
+    {
+      title: "Code gets the jobs with one right answer",
+      body: "Merging, releasing and deploying follow fixed rules. A script does them the same way every time, with no model to pay for.",
+    },
+    {
+      title: "AI gets open-ended work that can be checked",
+      body: "Agents investigate tickets, write changes and review them. Code has to pass its tests before it merges.",
+    },
+    {
+      title: "I keep what can't be undone",
+      body: "A change that could lose data or open something to the internet waits for me to read it.",
+    },
+  ],
+  limits: [
+    {
+      title: "Models agree too easily.",
+      body: "One agent writes the tests and another writes the code. A script first proves that each test fails without it.",
+    },
+    {
+      title: "They don't know when to stop.",
+      body: "After two tries at the same problem, the agent stops and the work waits for me.",
+    },
+    {
+      title: "They wander off task.",
+      body: "Each run gets one ticket. A script gathers what that ticket needs before the model starts.",
+    },
+    {
+      title: "They can be talked into things.",
+      body: "My unattended agents never hold a GitHub login. A script checks their work, then pushes it.",
+    },
+  ],
+};
+
 type Link = { text: string; url: string };
 export type CaseStudy = {
   id: string;

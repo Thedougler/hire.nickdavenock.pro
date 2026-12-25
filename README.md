@@ -14,7 +14,7 @@ served from his homelab's Kubernetes cluster.
     recent pull requests.
   - The live figures (`/api/live`) are the average share of service checks that passed over 7 days, machines up, merged
     pull requests, response time, deploys and CI jobs. The first three are in the hero.
-  - The section "I can put AI to work" quotes the cluster's live public figures (`/api/live`) and Nick's GitHub
+  - The section "I put AI to work, and I know when not to" quotes the cluster's live public figures (`/api/live`) and Nick's GitHub
     (`/api/github`) word for word. Keyword search works at once. It also answers what a recruiter asks
     first, from `src/data/site.ts`. An embedding model (`Xenova/bge-small-en-v1.5`) adds semantic search, in the browser
     through Transformers.js. It loads when no keyword matches a question, or when the visitor turns it on.

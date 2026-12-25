@@ -7,6 +7,7 @@
 // so, and is never answered with a figure about something else (lookupSource).
 import {
   about,
+  ai,
   capabilities,
   caseStudies,
   caseStudyFacts,
@@ -385,6 +386,12 @@ export function pagePassages(): Passage[] {
     { id: "page-about", topic: "How I learned", text: about.lede },
     { id: "page-skills", topic: "Skills", text: `${skills.map((s) => `${s.name}: ${s.tools}`).join(". ")}.` },
     ...about.traits.map((t, i) => ({ id: `page-trait-${i}`, topic: t.title.replace(/\.$/, ""), text: t.body })),
+    { id: "page-ai", topic: "How I use AI", text: ai.lede },
+    ...[...ai.split, ...ai.limits].map((a, i) => ({
+      id: `page-ai-${i}`,
+      topic: a.title.replace(/\.$/, ""),
+      text: a.body,
+    })),
     ...capabilities.map((c, i) => ({ id: `page-capability-${i}`, topic: c.title, text: c.body })),
     ...caseStudies.map((c) => ({
       id: `page-case-${c.id}`,

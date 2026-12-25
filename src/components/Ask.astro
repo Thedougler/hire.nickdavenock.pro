@@ -1,12 +1,29 @@
 ---
 import { GENERATOR } from "../scripts/ask/prompt";
 import { EXAMPLES } from "../scripts/ask/search";
+import { ai } from "../data/site";
 import Sources from "./Sources.astro";
 ---
 
 <section id="ai" aria-labelledby="ai-title">
   <div class="wrap">
-    <h2 id="ai-title">I can put AI to work</h2>
+    <h2 id="ai-title">I put AI to work, and I know when not to</h2>
+    <p class="lede">{ai.lede}</p>
+
+    <!-- Who gets which job: the rule, then the jobs it covers. -->
+    <dl class="split" data-reveal-children>
+      {ai.split.map((s) => <div>
+        <dt>{s.title}</dt>
+        <dd>{s.body}</dd>
+      </div>)}
+    </dl>
+
+    <h3>Where models go wrong, and what I do about it</h3>
+    <div class="limits" data-reveal-children>
+      {ai.limits.map((l) => <p><strong>{l.title}</strong> {l.body}</p>)}
+    </div>
+
+    <h3>Ask this page</h3>
 
     <div class="ask" data-ask data-reveal-children>
       <!-- One radio heading per way of answering. A language model's heading appears only where it works: the browser's
@@ -112,6 +129,53 @@ import Sources from "./Sources.astro";
 </section>
 
 <style>
+  .split {
+    margin: 0;
+  }
+  .split > div {
+    display: grid;
+    gap: 0.35rem var(--space-l);
+    padding-block: var(--space-m);
+    border-top: 1px solid var(--line);
+  }
+  .split > div:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .split dt {
+    font-size: var(--step-1);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  .split dd {
+    margin: 0;
+    max-width: 62ch;
+    color: var(--muted);
+  }
+  h3 {
+    margin: var(--space-l) 0 var(--space-m);
+  }
+  .limits {
+    display: grid;
+    gap: var(--space-m) var(--space-l);
+  }
+  .limits p {
+    margin: 0; /* the grid's gap spaces them */
+    max-width: 62ch;
+    color: var(--muted);
+  }
+  .limits strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  @media (min-width: 52rem) {
+    .split > div,
+    .limits {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
   .ask {
     max-width: 48rem;
     display: grid;
