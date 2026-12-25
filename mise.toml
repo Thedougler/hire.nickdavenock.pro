@@ -123,6 +123,11 @@ sources = [
 outputs = []
 run = "npx playwright test"
 
+[tasks.og-image]
+description = "Draw the preview image of a shared link (public/og.png) from the hero's facts"
+depends = ["setup:deps", "setup:project"]
+run = "node scripts/og-image.mjs"
+
 [tasks.baselines]
 description = "Render new visual baselines, on the runner image that CI compares against (ci.yml)"
 depends = ["build", "setup:project"]

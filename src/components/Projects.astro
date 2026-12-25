@@ -4,32 +4,41 @@ import { caseStudies, caseStudyFacts, contributions, person } from "../data/site
 const isPull = (url: string) => /\/pull\/\d+$/.test(url);
 ---
 
-<!-- Three case studies and two smaller contributions from site.ts, complete in the HTML. GitHub (/api/github,
-     src/scripts/github.ts) then adds each featured pull request's state to the line kept free for it, and fills the
-     list below with the repositories I've pinned and my other pull requests, so nothing above it moves. -->
+<!-- Three case studies and two smaller contributions from site.ts, complete in the HTML: each case study shows its
+     outcome and its links, and unfolds how it was done. GitHub (/api/github, src/scripts/github.ts) then adds each
+     featured pull request's state to the line kept free for it, and fills the list below with the repositories I've
+     pinned and my other pull requests, so nothing above it moves. -->
 <section id="work" aria-labelledby="work-title">
   <div class="wrap">
     <h2 id="work-title">Projects</h2>
     <div data-reveal-children>
       {caseStudies.map((c) => <article aria-labelledby={`case-${c.id}`}>
         <h3 id={`case-${c.id}`}>{c.title}</h3>
-        <dl class="facts">
-          {caseStudyFacts(c).map(([label, body]) => <div>
-            <dt>{label}</dt>
-            <dd>{body}</dd>
-          </div>)}
-        </dl>
-        {c.steps && <ol class="steps">
-          {c.steps.map((s) => <li>
-            <h4>{s.title}</h4>
-            <p>{s.body}</p>
-            <p class="proof">
-              <a href={s.link.url}>{s.link.text}</a>
-              {isPull(s.link.url) && <span class="state" data-pull-state={s.link.url}></span>}
-            </p>
+        <p class="result">{c.result}</p>
+        <ul class="links">
+          {c.links.map((l) => <li>
+            <a class="tap" href={l.url}>{l.text}</a>
+            {isPull(l.url) && <span class="state" data-pull-state={l.url}></span>}
           </li>)}
-        </ol>}
-        {c.links?.map((l) => <p class="proof"><a href={l.url}>{l.text}</a></p>)}
+        </ul>
+        <details class="how">
+          <summary>
+            <span class="toggle" aria-hidden="true"></span>
+            How I did it<span class="visually-hidden">: {c.title}</span>
+          </summary>
+          <dl class="facts">
+            {caseStudyFacts(c).map(([label, body]) => <div>
+              <dt>{label}</dt>
+              <dd>{body}</dd>
+            </div>)}
+          </dl>
+          {c.steps && <ol class="steps">
+            {c.steps.map((s) => <li>
+              <h4>{s.title}</h4>
+              <p>{s.body}</p>
+            </li>)}
+          </ol>}
+        </details>
       </article>)}
     </div>
 
@@ -38,14 +47,14 @@ const isPull = (url: string) => /\/pull\/\d+$/.test(url);
         <h3>{c.kind}</h3>
         <p>{c.body}</p>
         <p class="proof">
-          <a href={c.url}>{c.repo}</a>
+          <a class="tap" href={c.url}>{c.repo}</a>
           {isPull(c.url) && <span class="state" data-pull-state={c.url}></span>}
         </p>
       </li>)}
     </ul>
 
     <div class="list" data-projects data-reveal-children hidden></div>
-    <p class="all"><a href={person.github}>All my repositories on GitHub</a></p>
+    <p class="all"><a class="tap" href={person.github}>All my repositories on GitHub</a></p>
   </div>
 </section>
 
@@ -58,6 +67,34 @@ const isPull = (url: string) => /\/pull\/\d+$/.test(url);
   article:first-child h3 {
     font-size: var(--step-2);
     letter-spacing: -0.02em;
+  }
+  .result {
+    margin-top: var(--space-s);
+    max-width: 62ch;
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-m);
+    margin: 0.4rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .how {
+    margin-top: 0.4rem;
+  }
+  .how summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding-block: 0.6rem;
+    font-weight: 550;
+    color: var(--accent);
+    cursor: pointer;
+    list-style: none;
+  }
+  .how summary::-webkit-details-marker {
+    display: none;
   }
   .facts,
   .steps,
@@ -126,7 +163,7 @@ const isPull = (url: string) => /\/pull\/\d+$/.test(url);
 
   /* A pull request's state has its own line, there before the state is, so that filling it moves nothing. */
   .proof {
-    margin-top: var(--space-s);
+    margin-top: 0.4rem;
   }
   .state {
     display: block;
@@ -140,6 +177,9 @@ const isPull = (url: string) => /\/pull\/\d+$/.test(url);
   }
   .list :global(.project) {
     border-bottom: 1px solid var(--line);
+  }
+  .list :global(summary:hover h3) {
+    color: var(--accent);
   }
   .list :global(summary) {
     display: grid;
@@ -177,32 +217,36 @@ const isPull = (url: string) => /\/pull\/\d+$/.test(url);
   .list :global(.toggle) {
     grid-row: 1;
     grid-column: -2;
-    position: relative;
-    width: 1rem;
-    height: 1rem;
     margin-top: 0.3em;
   }
-  .list :global(.toggle::before),
-  .list :global(.toggle::after) {
+  /* A plus that turns into a minus as its row opens. */
+  :is(.how, .list) :global(.toggle) {
+    position: relative;
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+  .how .toggle {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+  :is(.how, .list) :global(.toggle::before),
+  :is(.how, .list) :global(.toggle::after) {
     content: "";
     position: absolute;
     inset: calc(50% - 1px) 0 auto;
     height: 2px;
     border-radius: 1px;
-    background: var(--muted);
+    background: var(--accent);
     transition: transform 200ms var(--ease-out);
   }
-  .list :global(.toggle::after) {
+  :is(.how, .list) :global(.toggle::after) {
     transform: rotate(90deg);
   }
+  .how[open] .toggle::after,
   .list :global(.project[open] .toggle::after) {
     transform: rotate(0deg);
   }
-  .list :global(summary:hover .toggle::before),
-  .list :global(summary:hover .toggle::after) {
-    background: var(--ink);
-  }
-
   .list :global(.detail) {
     display: grid;
     gap: 0.8em var(--space-m);
@@ -225,11 +269,13 @@ const isPull = (url: string) => /\/pull\/\d+$/.test(url);
     }
   }
 
-  /* Opening a project unfolds its detail where the browser can animate to an auto height. */
+  /* Opening a row unfolds its detail where the browser can animate to an auto height. */
   @supports (interpolate-size: allow-keywords) {
+    .how,
     .list :global(.project) {
       interpolate-size: allow-keywords;
     }
+    .how::details-content,
     .list :global(.project::details-content) {
       height: 0;
       overflow: clip;
@@ -237,6 +283,7 @@ const isPull = (url: string) => /\/pull\/\d+$/.test(url);
         height 260ms var(--ease-out),
         content-visibility 260ms allow-discrete;
     }
+    .how[open]::details-content,
     .list :global(.project[open]::details-content) {
       height: auto;
     }

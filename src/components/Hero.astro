@@ -1,39 +1,58 @@
 ---
 import { person } from "../data/site";
+import { HEADLINE } from "../scripts/live";
 ---
 
-<section class="hero" id="top" aria-labelledby="hero-title">
+<!-- The top of a résumé on a navy band: name, role, what a recruiter filters by, one result, and how to reach me. Beside
+     it, what the lab says right now. -->
+<section class="hero band" id="top" aria-labelledby="hero-title">
   <div class="wrap">
-    <h1 id="hero-title">{person.name}</h1>
-    <p class="role">{person.role}</p>
-    <p class="summary">
-      I keep systems up, make shipping safe and routine, automate away the toil, and learn whatever the job needs next.
-      I taught myself by running my lab the way a team runs production, and AI agents I direct do much of the work
-      inside its guardrails. I'm a professional nerd: I get the job done, I like doing it right, and tech genuinely
-      excites me.
-    </p>
-    <div class="actions">
-      <a class="button primary" href="#contact">Tell me about the role</a>
-      <a class="button" href={person.github}>GitHub</a>
+    <div class="who">
+      <h1 id="hero-title">{person.name}</h1>
+      <p class="role">{person.role}</p>
+      <ul class="terms">
+        <li>{person.place}</li>
+        <li>{person.arrangements}</li>
+        <li>{person.availability}</li>
+      </ul>
+      <p class="summary">
+        I keep servers running, releases safe and alerts quiet. When a machine in my cluster rebooted twice for one
+        failure, <a href="#case-double-reboot">I traced it to a bug in an open-source tool</a>. Its maintainer confirmed
+        it, and I've proposed a fix.
+      </p>
+      <div class="actions">
+        <a class="button primary" href="#contact">Tell me about the role</a>
+        <a class="button" href={person.github}>GitHub</a>
+      </div>
     </div>
 
-    <!-- The live trace, in one sentence. The static text stands in until it arrives (and without JS); the line keeps
-         its height either way, so filling it never moves the page. -->
-    <p class="served" data-trace>
-      <span class="led" aria-hidden="true"></span>
-      <span data-waiting>This page comes from a Kubernetes cluster in my home.</span>
-      <span data-arrived hidden>
-        Your browser just reached pod <strong data-value="pod"></strong> in my
-        cluster<span data-via>, through Cloudflare in <strong data-value="edge"></strong>,</span> in
-        <strong data-value="rtt"></strong> round trip.
-      </span>
-    </p>
+    <!-- Both parts keep their place from the start: the line grows by one sentence, and the figures stay invisible until
+         they arrive. A figure that doesn't arrive leaves, and with none the space reads as the band's own padding. -->
+    <div class="now">
+      <p class="served" data-trace>
+        <span class="led" aria-hidden="true"></span>
+        <span>
+          This page comes from servers in my home.
+          <span data-arrived hidden>They just answered you in <strong data-value="rtt"></strong>.</span>
+        </span>
+      </p>
+      <dl class="figures" data-headline>
+        {HEADLINE.map((h) => <div data-stat={h.id}>
+          <dt>{h.label}</dt>
+          <dd>&nbsp;</dd>
+        </div>)}
+      </dl>
+    </div>
   </div>
 </section>
 
 <style>
   .hero {
-    padding-block: clamp(3rem, 8vw, 6rem) clamp(1rem, 3vw, 2rem);
+    padding-block: clamp(2.5rem, 6vw, 5rem) clamp(2.5rem, 6vw, 5rem);
+  }
+  .wrap {
+    display: grid;
+    gap: var(--space-l);
   }
   /* The name is the headline, as on a résumé: confident, not shouting. It holds one line from a phone up (it wraps
      only below about 340 px), and stops at 84 px. The negative indent optically aligns the N's stem with the text. */
@@ -41,29 +60,34 @@ import { person } from "../data/site";
     font-size: clamp(2.75rem, 1.9rem + 3.6vw, 5.25rem);
     font-weight: 650;
     line-height: 0.95;
-    letter-spacing: -0.045em;
+    letter-spacing: -0.04em;
     margin-left: -0.04em;
     text-wrap: balance;
   }
   .role {
     margin-top: var(--space-s);
-    font-size: var(--step-1);
-    font-weight: 550;
-    letter-spacing: -0.015em;
-    line-height: 1.25;
+    font-size: clamp(1.1875rem, 0.9rem + 1.2vw, 1.875rem); /* one line on a phone */
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .terms {
+    list-style: none;
+    margin: var(--space-s) 0 0;
+    padding: 0;
+    color: var(--muted);
   }
   .summary {
-    margin-top: var(--space-s);
+    margin-top: var(--space-m);
     font-size: var(--step-1);
     line-height: 1.5;
-    color: var(--muted);
     max-width: 44ch;
   }
   .actions {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-xs);
-    margin-top: var(--space-l);
+    margin-top: var(--space-m);
   }
 
   .served {
@@ -71,12 +95,9 @@ import { person } from "../data/site";
     display: grid;
     grid-template-columns: var(--led) 1fr;
     column-gap: 0.75rem;
-    min-height: 3lh;
-    max-width: 62ch;
-    margin-top: var(--space-l);
+    min-height: 2lh;
     color: var(--muted);
     font-size: var(--step--1);
-    font-variant-numeric: tabular-nums;
   }
   .served .led {
     margin-top: calc((1lh - var(--led)) / 2);
@@ -84,7 +105,6 @@ import { person } from "../data/site";
   .served strong {
     color: var(--ink);
     font-weight: 600;
-    overflow-wrap: anywhere;
   }
   .served[data-state="live"] .led {
     animation: link 520ms var(--ease-out) 120ms both;
@@ -92,10 +112,85 @@ import { person } from "../data/site";
   .served[data-state="live"] [data-arrived] {
     animation: fade 300ms var(--ease-out);
   }
+
+  .figures {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-s);
+    margin: var(--space-m) 0 0;
+    visibility: hidden;
+  }
+  .figures[data-shown] {
+    visibility: visible;
+    animation: fade 300ms var(--ease-out);
+  }
+  /* The figure reads first visually but the label first in the DOM. */
+  .figures div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 0.3rem;
+  }
+  .figures dt {
+    color: var(--muted);
+    font-size: var(--step--1);
+    line-height: 1.35;
+  }
+  .figures dd {
+    margin: 0;
+    font-size: var(--step-2);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  /* Beside the name, the figures read as a résumé's side column. */
+  @media (min-width: 60rem) {
+    .wrap {
+      grid-template-columns: minmax(0, 1fr) 17rem;
+      align-items: end;
+      column-gap: var(--space-xl);
+    }
+    .served {
+      min-height: 3lh;
+    }
+    .figures {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+    .figures div {
+      border-top: 1px solid var(--line);
+      padding-block: var(--space-s);
+    }
+    .figures div:last-child {
+      padding-bottom: 0;
+    }
+    .figures dd {
+      font-size: var(--step-3);
+      line-height: 1;
+    }
+  }
 </style>
 
 <script>
+  import { fetchLive, stats } from "../scripts/live";
   import { initServed } from "../scripts/trace";
+
   const root = document.querySelector<HTMLElement>("[data-trace]");
-  if (root) initServed(root);
+  if (root) void initServed(root);
+
+  const figures = document.querySelector<HTMLElement>("[data-headline]");
+  if (figures)
+    void fetchLive().then((live) => {
+      const shown = new Map((live ? stats(live) : []).map((s) => [s.id, s.value]));
+      const items = [...figures.querySelectorAll<HTMLElement>("[data-stat]")];
+      if (!items.some((item) => shown.has(item.dataset.stat!))) return;
+      for (const item of items) {
+        const value = shown.get(item.dataset.stat!);
+        // Keeps its place, so the figures around it don't move.
+        if (value === undefined) item.style.visibility = "hidden";
+        else item.querySelector("dd")!.textContent = value;
+      }
+      figures.setAttribute("data-shown", "");
+    });
 </script>

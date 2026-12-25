@@ -32,20 +32,29 @@ export function fetchLive(): Promise<LiveFigures | null> {
 export const has = (f: LiveFigures, k: LiveKey): boolean => typeof f[k] === "number" && Number.isFinite(f[k]);
 
 const whole = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
-// The 7-day share of service checks that passed, which the page labels "uptime", keeps two decimals, since the
-// interesting part of 99.9x% is the last digit; a perfect week reads 100%.
+// The 7-day share of service checks that passed keeps two decimals, since the interesting part of 99.9x% is the last
+// digit; a perfect week reads 100%.
 export const percent = (r: number, digits = 2): string => `${Number((r * 100).toFixed(digits))}%`;
 
 export type Stat = { id: string; value: string; label: string };
 
-// The headline reliability, speed and delivery figures, in the order the page shows them. Missing figures are left
-// out rather than shown as zero.
+// The three figures beside my name (Hero.astro); my lab shows the others. Their labels are in the HTML from the start, so
+// the figures can arrive without moving anything.
+export const HEADLINE = [
+  { id: "uptime", label: "service checks passed, last 7 days" },
+  { id: "machines", label: "machines up right now" },
+  { id: "prs", label: "pull requests merged into my lab" },
+];
+const headline = (id: string, value: string): Stat => ({ id, value, label: HEADLINE.find((h) => h.id === id)!.label });
+export const isHeadline = (s: Stat): boolean => HEADLINE.some((h) => h.id === s.id);
+
+// The reliability, speed and delivery figures, in the order the page shows them. Missing figures are left out rather
+// than shown as zero.
 export function stats(f: LiveFigures): Stat[] {
   const out: Stat[] = [];
-  if (has(f, "uptime_7d_ratio"))
-    out.push({ id: "uptime", value: percent(f.uptime_7d_ratio!), label: "uptime over the last 7 days" });
+  if (has(f, "uptime_7d_ratio")) out.push(headline("uptime", percent(f.uptime_7d_ratio!)));
   if (has(f, "machines_online") && has(f, "machines_expected"))
-    out.push({ id: "machines", value: `${f.machines_online}/${f.machines_expected}`, label: "machines up right now" });
+    out.push(headline("machines", `${f.machines_online}/${f.machines_expected}`));
   if (has(f, "check_response_seconds"))
     out.push({
       id: "response",
@@ -56,7 +65,6 @@ export function stats(f: LiveFigures): Stat[] {
     out.push({ id: "deploys", value: whole.format(f.deploys_day!), label: "deploys in the last day" });
   if (has(f, "ci_jobs_day"))
     out.push({ id: "ci", value: whole.format(f.ci_jobs_day!), label: "CI jobs in the last day" });
-  if (has(f, "pull_requests_merged"))
-    out.push({ id: "prs", value: whole.format(f.pull_requests_merged!), label: "pull requests merged into my lab" });
+  if (has(f, "pull_requests_merged")) out.push(headline("prs", whole.format(f.pull_requests_merged!)));
   return out;
 }

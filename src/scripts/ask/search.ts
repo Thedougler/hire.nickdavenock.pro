@@ -1,8 +1,8 @@
 // Retrieval for the AI section. Two rankers over the same passages:
 // - keyword: BM25 over words and the passage's keywords, available instantly and everywhere;
 // - semantic: cosine similarity between embeddings from the in-browser model, when it is loaded.
-// Nothing here is a hand-written fact. Passages are built from what is queried when the page loads (the cluster's
-// live figures, my GitHub account) and from the page's own copy (site.ts); the sentences are fixed templates filled
+// Nothing here is a fact of its own. Passages are built from what is queried when the page loads (the cluster's live
+// figures, my GitHub account) and from the page's own copy (site.ts); the sentences are fixed templates filled
 // with those values, so an answer is always the data, word for word. A question about a figure that didn't arrive says
 // so, and is never answered with a figure about something else (lookupSource).
 import {
@@ -12,7 +12,9 @@ import {
   caseStudyFacts,
   contributions,
   deliveryPath,
+  person,
   requestPath,
+  skills,
 } from "../../data/site";
 import type { GitHubFacts } from "../github";
 import { has as present, percent, type LiveFigures } from "../live";
@@ -126,30 +128,47 @@ export function answerFrom(hits: Hit[], mode: Answer["mode"]): Answer {
   return { best: good[0], related: good.slice(1, 3).filter((h) => h.score >= floor), mode };
 }
 
-// Which feed a figure comes from: the cluster (/api/live) or my GitHub account (/api/github).
-export type Source = "live" | "github";
+// Where a fact comes from: the cluster (/api/live), my GitHub account (/api/github), or the page's own copy (site.ts),
+// which is always here.
+export type Source = "live" | "github" | "page";
 
 // What each fact is about, and the words that ask for it. They are kept apart from the figures so that a question about
 // a figure that didn't arrive is still recognised. A passage takes only the words its own figures answer; words too
 // vague to say which feed a question belongs to ("now", "busy") are added where the passage is built.
 const TOPICS = {
+  "me-role": {
+    source: "page",
+    topic: "What I'm looking for",
+    keywords: ["role", "looking", "position", "sysadmin", "infrastructure", "platform", "sre"],
+  },
+  "me-place": {
+    source: "page",
+    topic: "Where I work",
+    keywords: [
+      "based",
+      "location",
+      "located",
+      "remote",
+      "hybrid",
+      "onsite",
+      "on-site",
+      "relocate",
+      "relocating",
+      "timezone",
+    ],
+  },
+  "me-availability": {
+    source: "page",
+    topic: "When I can start",
+    keywords: ["available", "availability", "start", "notice", "hire", "full-time"],
+  },
   "live-machines": { source: "live", topic: "Machines", keywords: ["machines", "nodes", "online"] },
   "live-pods": { source: "live", topic: "Workloads", keywords: ["pods", "containers", "running", "workloads"] },
   "live-usage": { source: "live", topic: "Capacity", keywords: ["cpu", "memory", "ram", "load", "usage"] },
   "live-health": {
     source: "live",
     topic: "Reliability",
-    keywords: [
-      "uptime",
-      "availability",
-      "sla",
-      "health",
-      "reliability",
-      "checks",
-      "latency",
-      "response",
-      "performance",
-    ],
+    keywords: ["uptime", "sla", "health", "reliability", "checks", "latency", "response", "performance"],
   },
   "live-automation": {
     source: "live",
@@ -194,6 +213,21 @@ function fact(
 ): Passage {
   const { topic, keywords } = TOPICS[id];
   return { id, topic, text, keywords: [...keywords.filter((k) => !absent.includes(k)), ...vague] };
+}
+
+// What a recruiter asks first, and each case study's outcome, in the page's own words (site.ts).
+export function profilePassages(): Passage[] {
+  return [
+    fact("me-role", `${person.role}. ${person.alsoWelcome}.`),
+    fact("me-place", `${person.place}. ${person.arrangements}.`),
+    fact("me-availability", `${person.availability}.`),
+    ...caseStudies.map((c) => ({
+      id: `result-${c.id}`,
+      topic: c.title,
+      text: c.result,
+      keywords: ["experience", "achievement", "built", "project"],
+    })),
+  ];
 }
 
 // Live figures from the public showcase metrics, turned into passages the search can return.
@@ -251,7 +285,7 @@ export function livePassages(f: LiveFigures): Passage[] {
           .join(" "),
         {
           absent: [
-            ...without("uptime_7d_ratio", ["uptime", "availability", "sla"]),
+            ...without("uptime_7d_ratio", ["uptime", "sla"]),
             ...without("check_response_seconds", ["latency", "response", "performance"]),
           ],
         },
@@ -345,10 +379,11 @@ export function githubPassages(g: GitHubFacts): Passage[] {
 
 // The page's own copy, which the language models may also answer from: how I work, what I bring, my case studies and
 // smaller contributions, and the two paths this site draws (how a request reaches it, how a change ships). It is
-// already on the page, so it can't drift from it.
+// already on the page, so it can't drift from it. What the lookup also uses is in profilePassages.
 export function pagePassages(): Passage[] {
   return [
-    { id: "page-about", topic: "Who I am", text: about.lede },
+    { id: "page-about", topic: "How I learned", text: about.lede },
+    { id: "page-skills", topic: "Skills", text: `${skills.map((s) => `${s.name}: ${s.tools}`).join(". ")}.` },
     ...about.traits.map((t, i) => ({ id: `page-trait-${i}`, topic: t.title.replace(/\.$/, ""), text: t.body })),
     ...capabilities.map((c, i) => ({ id: `page-capability-${i}`, topic: c.title, text: c.body })),
     ...caseStudies.map((c) => ({
@@ -379,6 +414,7 @@ export function pagePassages(): Passage[] {
 // The example questions on the page (Ask.astro), each bound to the one fact that answers it and the feed it comes from.
 // Asked by its button or typed, an example is answered by that fact or not at all.
 export const EXAMPLES: { question: string; fact: TopicId; source: Source }[] = [
+  { question: "Are you open to relocating?", fact: "me-place", source: "page" },
   { question: "How many pods are running right now?", fact: "live-pods", source: "live" },
   { question: "What's the uptime this week?", fact: "live-health", source: "live" },
   { question: "How often do you deploy?", fact: "live-automation", source: "live" },

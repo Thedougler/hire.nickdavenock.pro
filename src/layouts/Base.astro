@@ -23,12 +23,18 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />
     ))}
     <style set:html={fontFaces} is:inline></style>
-    <meta name="theme-color" content="#fcfcfd" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0c0e11" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#14307a" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#122a68" media="(prefers-color-scheme: dark)" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
+    <!-- Drawn by scripts/og-image.mjs from the same facts as the hero. -->
+    <meta property="og:image" content={new URL("/og.png", Astro.site)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={`${person.name}, ${person.role}. ${person.place}.`} />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script
       type="application/ld+json"

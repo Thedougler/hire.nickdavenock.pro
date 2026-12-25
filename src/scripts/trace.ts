@@ -1,5 +1,5 @@
 // The live request trace: what the server saw of this visit, as /api/trace reports it. Fetched once per page and
-// shown twice: the hero says it in one sentence (initServed), and the homelab's route shows it hop by hop as an
+// shown twice: the hero says how long the answer took (initServed), and the homelab's route shows it hop by hop as an
 // accessible tab list (initRoute; arrow keys move between hops), lighting up once the route scrolls into view. Without
 // a trace both keep the text they were built with, which claims nothing about this visit.
 export type Trace = {
@@ -52,13 +52,11 @@ function fill(root: HTMLElement, values: Record<string, string>): void {
   }
 }
 
-// The hero's sentence: swaps the stand-in text for what the server saw. The Cloudflare clause drops out for a LAN visit.
+// The hero's line: adds how long the servers took to answer to the sentence that is always there.
 export function initServed(root: HTMLElement, load: () => Promise<Trace | null> = sharedTrace): Promise<void> {
   return load().then((t) => {
     if (!t) return;
-    fill(root, { pod: t.pod, edge: t.edge ?? "", rtt: `${Math.round(t.roundTripMs)} ms` });
-    root.querySelector<HTMLElement>("[data-via]")!.hidden = !t.edge;
-    root.querySelector<HTMLElement>("[data-waiting]")!.hidden = true;
+    fill(root, { rtt: `${Math.round(t.roundTripMs)} ms` });
     root.querySelector<HTMLElement>("[data-arrived]")!.hidden = false;
     root.dataset.state = "live";
   });

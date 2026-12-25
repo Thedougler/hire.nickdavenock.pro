@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { person } from "../../src/data/site";
-import { GITHUB, open, settledModel } from "./fixtures";
+import { ask, GITHUB, open, settledModel, turnOnModel } from "./fixtures";
 
 // Waits for the page to come to rest: the trace lit up and every finite, time-driven animation and transition ended.
 // The hero's trace sentence fades in after it arrives, and axe reads half-faded text as low contrast. The header's
@@ -22,7 +22,7 @@ async function settled(page: Page) {
 // Waits until everything that arrives after the first paint has, for a page opened with `open`'s own feeds: what the two
 // feeds fill in, the fonts, then `settled`.
 async function loaded(page: Page) {
-  await expect(page.locator('[data-stats] [data-stat="uptime"]')).toBeAttached();
+  await expect(page.locator("[data-headline]")).toBeVisible();
   await expect(page.locator('[data-stats] [data-stat="commits"]')).toBeAttached();
   await expect(page.locator('#work li:has(a[href$="pull/134"])')).toContainText(/\bopen\b/i);
   await expect(page.locator("[data-projects] h3")).toHaveCount(2);
@@ -85,12 +85,11 @@ test("nothing overflows sideways", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("the live trace names the pod that answered, in the hero and along the route", async ({ page }) => {
+test("the hero says how long my servers took, and the route names the pod that answered", async ({ page }) => {
   await open(page);
   const hero = page.locator("[data-trace]");
   await expect(hero).toHaveAttribute("data-state", "live");
-  await expect(hero).toContainText("Your browser just reached pod");
-  await expect(hero.locator('[data-value="pod"]')).not.toBeEmpty();
+  await expect(hero).toContainText(/They just answered you in \d+ ms\./);
   const route = page.locator("[data-route]");
   await expect(route, "the route waits until it is on screen").not.toHaveAttribute("data-state", "live");
   await route.scrollIntoViewIfNeeded();
@@ -131,8 +130,8 @@ test("without a trace the route says it is a generic example, not this visit's p
   const traced = page.waitForResponse("**/api/trace");
   await open(page);
   await traced;
-  await expect(page.locator("[data-trace] [data-waiting]")).toBeVisible();
-  await expect(page.locator("[data-trace]")).toContainText("This page comes from a Kubernetes cluster in my home.");
+  await expect(page.locator("[data-trace]")).toContainText("This page comes from servers in my home.");
+  await expect(page.locator("[data-trace] [data-arrived]")).toBeHidden();
   const route = page.locator("[data-route]");
   await route.scrollIntoViewIfNeeded();
   const values = route.locator("[data-value]");
@@ -142,12 +141,17 @@ test("without a trace the route says it is a generic example, not this visit's p
   await expect(page.locator("#hop-panel-edge")).not.toContainText("Your browser reached");
 });
 
-test("my lab shows its live reliability figures and the year's output on GitHub", async ({ page }) => {
+test("the hero shows the headline figures, and my lab the others with the year's output on GitHub", async ({
+  page,
+}) => {
   await open(page);
+  const headline = page.locator("[data-headline]");
+  await expect(headline).toBeVisible();
+  await expect(headline.locator("dd")).toHaveText(["99.94%", "4/4", "2,213"]);
   const stats = page.locator("[data-stats]");
   await expect(stats).toBeVisible();
-  await expect(stats.locator('[data-stat="uptime"] dd')).toHaveText("99.94%");
-  await expect(stats.locator('[data-stat="prs"] dd')).toHaveText("2,213");
+  await expect(stats.locator('[data-stat="response"] dd')).toHaveText("38 ms");
+  await expect(stats.locator('[data-stat="uptime"]')).toHaveCount(0);
   await expect(stats.locator('[data-stat="commits"] dd')).toHaveText("17,572");
 });
 
@@ -172,7 +176,7 @@ test("the featured pull requests show their live state in their case studies", a
   await open(page, "/", (r) => r.fulfill({ json: feed }));
   const pr408 = page.locator("#work article").filter({ has: page.locator('a[href$="pull/408"]') });
   await expect(pr408, "the case study that links #408").toHaveCount(1);
-  await expect(pr408).toContainText(/\bopen\b/i);
+  await expect(pr408).toContainText("Open since 10 December 2026");
   const pr134 = page.locator('#work li:has(a[href$="pull/134"])');
   await expect(pr134, "the example that links #134").toHaveCount(1);
   await expect(pr134).toContainText(/\bmerged\b/i);
@@ -217,7 +221,26 @@ test("the live figures stay hidden when the cluster can't be reached", async ({ 
   );
   await page.goto("/");
   await expect(page.locator("[data-trace]")).toHaveAttribute("data-state", "live");
+  await expect(page.locator("[data-headline]")).toBeHidden();
   await expect(page.locator("[data-stats]")).toBeHidden();
+});
+
+test("with GitHub unavailable, my lab's figures don't name it as their source", async ({ page }) => {
+  await open(page, "/", (r) => r.fulfill({ status: 503, json: { message: "GitHub is unavailable." } }));
+  const source = page.locator("[data-stats] .source");
+  await expect(source.getByRole("link", { name: "my public dashboard" })).toBeVisible();
+  await expect(source.getByRole("link", { name: "GitHub" })).toBeHidden();
+});
+
+test("a jump to a section lands on text that already shows", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await open(page);
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "");
+  await expect(page.locator("#homelab-title")).toHaveCSS("opacity", "0");
+  await page.getByRole("navigation").getByRole("link", { name: "My lab" }).click();
+  await expect(
+    page.locator(":is(section > .wrap > h2, [data-reveal], [data-reveal-children] > *):not([data-shown])"),
+  ).toHaveCount(0);
 });
 
 test("with GitHub unavailable, its questions say so, offer no hand-off and render no chips", async ({ page }) => {
@@ -283,20 +306,65 @@ test("a question asked while GitHub loads is answered when it arrives, and its e
   await expect(page.getByRole("button", { name: "How much do you commit?" })).toBeVisible();
 });
 
-test("with Save-Data on, the embedding model waits for its button and keywords still answer", async ({ page }) => {
+// Counts what the page asks of the Hugging Face Hub, where the embedding model comes from.
+function hubRequests(page: Page): string[] {
+  const urls: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().startsWith("https://huggingface.co/")) urls.push(r.url());
+  });
+  return urls;
+}
+
+test("the embedding model loads only for a question no keyword answers", async ({ page }) => {
+  const downloads = hubRequests(page);
+  await open(page);
+  await page.locator("#ai").scrollIntoViewIfNeeded();
+  const result = page.locator("[data-ask-result]");
+  await page.getByRole("button", { name: "Are you open to relocating?" }).click();
+  await expect(result).toContainText("Remote, hybrid or on-site, and open to relocating.");
+  await page.getByRole("button", { name: "What languages do you write?" }).click();
+  await expect(result).toContainText("written mostly in TypeScript (2)");
+  expect(downloads).toEqual([]);
+  await ask(page, "favourite pizza topping");
+  await expect.poll(() => downloads.length).toBeGreaterThan(0);
+});
+
+test("under the browser model's heading too, an unmatched question loads the embedding model; under the cluster's it doesn't", async ({
+  page,
+}) => {
+  // On the navigator itself, so that it wins over the prototype's getter, which `open` sets to hide WebGPU.
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "gpu", { get: () => ({ requestAdapter: async () => ({}) }) }),
+  );
+  await page.route("**/api/flags*", (r) => r.fulfill({ json: { clusterLlm: true, clusterModel: "qwen3-4b" } }));
+  await page.route("**/api/chat", (r) =>
+    r.fulfill({
+      headers: { "content-type": "text/event-stream" },
+      body: 'data: {"t":"Margherita."}\n\nevent: done\ndata: {"tokens":2,"ms":600}\n\n',
+    }),
+  );
+  const downloads = hubRequests(page);
+  await open(page);
+  await page.getByRole("radio", { name: "On my cluster" }).check();
+  await ask(page, "favourite pizza topping");
+  await expect(page.locator("[data-ask-result] .answer-text")).toHaveText("Margherita.");
+  expect(downloads).toEqual([]);
+  await page.getByRole("radio", { name: "In your browser" }).check();
+  await expect.poll(() => downloads.length).toBeGreaterThan(0);
+});
+
+test("with Save-Data on, only its button loads the embedding model", async ({ page }) => {
   await page.addInitScript(() =>
     Object.defineProperty(Navigator.prototype, "connection", { get: () => ({ saveData: true }) }),
   );
-  const downloads: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().startsWith("https://huggingface.co/")) downloads.push(r.url());
-  });
+  const downloads = hubRequests(page);
   await open(page);
-  await page.locator("#ai").scrollIntoViewIfNeeded();
-  await expect(page.getByRole("button", { name: "Turn on (35 MB)" })).toBeVisible();
-  await page.getByRole("button", { name: "What languages do you write?" }).click();
-  await expect(page.locator("[data-ask-result]")).toContainText("written mostly in TypeScript (2)");
+  await ask(page, "favourite pizza topping");
+  await expect(page.locator("[data-ask-result]")).toContainText("No figure answers");
+  await expect(page.locator('[data-model="embed"] [data-state]')).toHaveText(/^Matches meaning/);
   expect(downloads).toEqual([]);
+  await turnOnModel(page);
+  await expect(await settledModel(page)).toContainText("Couldn't start");
 });
 
 test("the request path explorer works from the keyboard", async ({ page }) => {
@@ -426,6 +494,7 @@ test("the cluster's language model appears once its flag is on, for a preview vi
 test("the AI model falls back to keywords when it can't load", async ({ page }) => {
   await open(page);
   await page.locator("#ai").scrollIntoViewIfNeeded();
+  await turnOnModel(page);
   await expect(await settledModel(page)).toContainText("Couldn't start");
   await page.getByRole("button", { name: "What's the uptime this week?" }).click();
   await expect(page.locator("[data-ask-result]")).toContainText("99.94% of service checks passed");
@@ -437,9 +506,11 @@ test("the contact form validates and sends", async ({ page }) => {
   await useOwnAddress(page.context());
   const form = page.locator("[data-contact]");
   await form.getByRole("button", { name: "Send message" }).click();
-  await expect(form.getByRole("status")).toContainText("Enter your name.");
   await expect(form.getByLabel("Your name")).toBeFocused();
+  await expect(form.getByLabel("Your name")).toHaveAccessibleDescription("Enter your name.");
+  await expect(form.getByLabel("Message")).toHaveAccessibleDescription("Write a message of at least 10 characters.");
   await form.getByLabel("Your name").fill("Ada Lovelace");
+  await expect(form.getByText("Enter your name.")).toBeHidden();
   await form.getByLabel("Your email").fill("ada@example.com");
   await form.getByLabel("Message").fill("We have a platform engineering role you'd be great for.");
   await form.getByRole("button", { name: "Send message" }).click();

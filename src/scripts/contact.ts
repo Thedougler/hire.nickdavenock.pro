@@ -25,24 +25,48 @@ export function initContact(form: HTMLFormElement): void {
     status.textContent = text;
     status.dataset.kind = kind;
   };
-
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    // aria-disabled, not disabled: disabling the focused button would drop a keyboard user's place in the page.
-    if (button.getAttribute("aria-disabled") === "true") return;
+  const read = (): ContactInput => {
     const data = new FormData(form);
-    const input: ContactInput = {
+    return {
       name: String(data.get("name") ?? ""),
       email: String(data.get("email") ?? ""),
       message: String(data.get("message") ?? ""),
       website: String(data.get("website") ?? ""),
       started: Number(started.value),
     };
-    form.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
+  };
+  // Puts a field's problem under it, tied to it for a screen reader, or takes it away.
+  const mark = (field: Problem["field"], message = "") => {
+    const input = form.querySelector<HTMLElement>(`[name="${field}"]`)!;
+    const line = form.querySelector<HTMLElement>(`[data-problem="${field}"]`)!;
+    line.textContent = message;
+    line.hidden = !message;
+    if (message) {
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", line.id);
+    } else {
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-describedby");
+    }
+  };
+
+  // A field that was wrong stops saying so as soon as it is right.
+  form.addEventListener("input", (event) => {
+    const field = event.target as HTMLInputElement;
+    if (field.getAttribute("aria-invalid") !== "true") return;
+    if (!validate(read()).some((p) => p.field === field.name)) mark(field.name as Problem["field"]);
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    // aria-disabled, not disabled: disabling the focused button would drop a keyboard user's place in the page.
+    if (button.getAttribute("aria-disabled") === "true") return;
+    const input = read();
     const problems = validate(input);
+    for (const field of ["name", "email", "message"] as const)
+      mark(field, problems.find((p) => p.field === field)?.message);
     if (problems.length) {
-      for (const p of problems) form.querySelector(`[name="${p.field}"]`)?.setAttribute("aria-invalid", "true");
-      say(problems.map((p) => p.message).join(" "), "error");
+      say("");
       form.querySelector<HTMLElement>(`[name="${problems[0].field}"]`)?.focus();
       return;
     }

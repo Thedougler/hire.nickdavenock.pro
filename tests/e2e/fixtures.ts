@@ -90,7 +90,7 @@ export const GITHUB = {
 };
 
 // The live figures and my GitHub account are queried in production; tests serve a fixed set so answers are stable.
-// The Hugging Face Hub is blocked, so the model that starts loading near the AI section fails fast and answers stay on
+// The Hugging Face Hub is blocked, so the embedding model fails fast when a test turns it on, and answers stay on
 // keyword matching; model.spec.ts covers the real model. WebGPU is hidden, as on CI's GPU-less browsers, so the
 // browser's language model never shows up by chance.
 export async function open(page: Page, path = "/", github: (r: Route) => unknown = (r) => r.fulfill({ json: GITHUB })) {
@@ -107,6 +107,8 @@ export async function open(page: Page, path = "/", github: (r: Route) => unknown
   return errors;
 }
 
+export const turnOnModel = (page: Page) => page.getByRole("button", { name: "Turn on (35 MB)" }).click();
+
 // The embedding model's status line, once the page says the model runs or couldn't start, so the caller's assertion says
 // which it was. Loading must begin within Playwright's own assertion limit, and an error the page didn't catch ends the
 // wait at once, because the status line then never changes again.
@@ -117,7 +119,7 @@ export async function settledModel(page: Page): Promise<Locator> {
   const settled = async () => {
     const [error] = await page.pageErrors();
     if (error) throw error;
-    await expect(state, "the embedding model never began to load").not.toHaveText(/^Finds the write-up/);
+    await expect(state, "the embedding model never began to load").not.toHaveText(/^Matches meaning/);
     await state.filter({ hasText: /Running on your|Couldn't start/ }).waitFor();
   };
   await Promise.race([settled(), uncaught]);

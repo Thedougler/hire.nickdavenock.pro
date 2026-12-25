@@ -7,7 +7,7 @@ import { GITHUB, open } from "./fixtures";
 test.describe("with JavaScript disabled", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("#work follows the hero and holds three case studies, each with its six labels and proof links", async ({
+  test("#work follows the hero and holds three case studies, each with its result, proof links and how it was done", async ({
     page,
   }) => {
     await open(page);
@@ -41,9 +41,17 @@ test.describe("with JavaScript disabled", () => {
     ).toBeVisible();
 
     for (const article of [lab, delivery, site]) {
-      for (const label of [/problem/i, /constraint/i, /decision/i, /trade-off/i, /verification/i, /result/i]) {
-        await expect(article).toContainText(label);
-      }
+      await expect(article.locator(".result")).toBeVisible();
+      await expect(article.locator("dl")).toBeHidden();
+      await article.locator("summary").click();
+      await expect(article.locator("dt")).toHaveText([
+        "Problem",
+        "Constraint",
+        "Decision",
+        "Trade-off",
+        "Verification",
+      ]);
+      await expect(article.locator("dl")).toBeVisible();
     }
 
     await expect(page.locator('#work a[href*="github.com/Thedougler/portfolio"]')).toHaveCount(0);
@@ -78,12 +86,11 @@ test("with nothing pinned and no pull requests in the feed, the case studies sta
   await expect.poll(() => answered).toBe(true);
   await expect(page.locator("#work article")).toHaveCount(3);
   await expect(page.locator("[data-projects]")).toBeHidden();
-  const links = page.locator("#work a");
-  const hrefs = await links.evaluateAll((all) => all.map((a) => a.getAttribute("href")));
-  expect(hrefs).toHaveLength(8);
+  const links = page.locator("#work :is(a, summary)");
+  await expect(links).toHaveCount(11);
   await links.first().focus();
-  for (const href of hrefs) {
-    await expect(page.locator("a:focus")).toHaveAttribute("href", href!);
+  for (const link of await links.all()) {
+    await expect(link).toBeFocused();
     await page.keyboard.press("Tab");
   }
 });
@@ -101,6 +108,6 @@ test("with JavaScript on and /api/github down, the case studies still show and n
     .filter({ has: page.locator('a[href="https://github.com/FairwindsOps/controller-utils/pull/134"]') });
   await expect(fairwinds).toBeVisible();
   for (const copy of [page.locator("#work article").nth(0), fairwinds]) {
-    await expect(copy).not.toContainText(/\b(open|merged)\b/i);
+    await expect(copy).not.toContainText(/\bopen\b(?!-source)|\bmerged\b/i);
   }
 });

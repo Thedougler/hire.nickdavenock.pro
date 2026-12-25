@@ -6,17 +6,18 @@ served from his homelab's Kubernetes cluster.
 ## What's in it
 
 - **Site** (`src/`): a static, mobile-first Astro site. Each interactive section loads its own small script.
-  - The hero says in one sentence which pod answered, and the homelab section draws the path the visit took
+  - The hero says who Nick is, the role he wants, where and when he can work, and one result. Beside it are three live
+    figures and how long his servers took to answer. The homelab section draws the path the visit took
     (`/api/trace`), from the Cloudflare data centre to the pod. It's an accessible tab list that lights up hop by hop.
   - The projects section has three case studies and two smaller contributions, written in `src/data/site.ts` and readable
     without JavaScript. GitHub (`/api/github`) adds each featured pull request's state, the pinned repositories and other
     recent pull requests.
-  - The homelab section shows live reliability figures (`/api/live`). What the page labels "uptime" is the average share
-    of service checks that passed over 7 days. The others are machines up, response time, deploys, CI jobs and merged
-    pull requests.
+  - The live figures (`/api/live`) are the average share of service checks that passed over 7 days, machines up, merged
+    pull requests, response time, deploys and CI jobs. The first three are in the hero.
   - The section "I can put AI to work" quotes the cluster's live public figures (`/api/live`) and Nick's GitHub
-    (`/api/github`) word for word. Keyword search works at once. An embedding model (`Xenova/bge-small-en-v1.5`) loads
-    by itself near the section and adds semantic search, in the browser through Transformers.js.
+    (`/api/github`) word for word. Keyword search works at once. It also answers what a recruiter asks
+    first, from `src/data/site.ts`. An embedding model (`Xenova/bge-small-en-v1.5`) adds semantic search, in the browser
+    through Transformers.js. It loads when no keyword matches a question, or when the visitor turns it on.
   - Where the browser has WebGPU, a language model (`Qwen3.5 0.8B`) can write the answer on the visitor's GPU from the
     passages search found, which is retrieval-augmented generation (RAG). It downloads only when the visitor presses its
     button.
@@ -37,6 +38,7 @@ served from his homelab's Kubernetes cluster.
 mise run setup        # node, go, the packages, Chromium and agent skills
 mise run dev          # the site with hot reload (the /api routes need the Go server)
 mise run build        # site + server/portfolio
+mise run og-image     # redraw public/og.png, a shared link's preview, after changing the hero's facts
 ./server/portfolio    # http://localhost:8080
 ```
 

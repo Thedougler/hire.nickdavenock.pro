@@ -1,9 +1,9 @@
 // Wires the AI section. Every question is routed first (lookupSource): by keyword search, whose curated words are precise
-// for short figure sentences, and, when no keyword matches, by semantic search once the embedding model has loaded by
-// itself (one viewport height before the section). A question whose figure is still loading waits for it, and one whose
+// for short sentences, and, when no keyword matches, by semantic search. The first such question loads the embedding
+// model, and so does its button. A question whose figure is still loading waits for it, and one whose
 // figure didn't arrive says so, whichever heading is chosen. The radio headings choose what happens next:
-// - lookup ("When not to generate"): objective data only, the live figures and my GitHub account, word for word. A
-//   how or why question has no figure to answer it, and is handed to a language model when one is available;
+// - lookup ("When not to generate"): objective data only, word for word: the live figures, my GitHub account and what the
+//   page says of me. A how or why question about a figure is handed to a language model when one is available;
 // - browser: a language model on the visitor's GPU writes the answer from the passages search found, the page's copy
 //   included (retrieval-augmented generation). Its heading appears when the browser has a WebGPU adapter; its worker
 //   loads when the visitor asks;
@@ -22,6 +22,7 @@ import {
   livePassages,
   lookupSource,
   pagePassages,
+  profilePassages,
   resolveMatch,
   semanticRank,
   sourceState,
@@ -51,14 +52,9 @@ type GenerateMessage =
   | { type: "done"; id: number; tokens: number; ms: number }
   | { type: "error"; id?: number; message: string };
 
-// True when the browser can run the embedding model and the visitor hasn't asked to save data.
+// True when a question may load the embedding model: the browser can run it, and the visitor hasn't asked to save data.
 export function canAutoLoad(nav: Navigator & { connection?: { saveData?: boolean } }): boolean {
-  return (
-    typeof Worker === "function" &&
-    typeof WebAssembly === "object" &&
-    typeof IntersectionObserver === "function" &&
-    !nav.connection?.saveData
-  );
+  return typeof Worker === "function" && typeof WebAssembly === "object" && !nav.connection?.saveData;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ""): HTMLElementTagNameMap[K] {
@@ -105,7 +101,7 @@ export function render(target: HTMLElement, answer: Answer, question: string, ne
 }
 
 // What to say about a figure that isn't here, and where the visitor can see it instead.
-const FEEDS: Record<Source, { loading: string; unavailable: string; link: string; href: string }> = {
+const FEEDS: Record<Exclude<Source, "page">, { loading: string; unavailable: string; link: string; href: string }> = {
   live: {
     loading: "Still loading my homelab's figures…",
     unavailable: "I can't get that from my homelab right now.",
@@ -120,7 +116,7 @@ const FEEDS: Record<Source, { loading: string; unavailable: string; link: string
   },
 };
 
-function renderMissing(target: HTMLElement, kind: "loading" | "unavailable", source: Source): void {
+function renderMissing(target: HTMLElement, kind: "loading" | "unavailable", source: keyof typeof FEEDS): void {
   const feed = FEEDS[source];
   const line = el("p", "none", feed[kind]);
   if (kind === "unavailable") {
@@ -213,16 +209,21 @@ export function initAsk(root: HTMLElement): void {
 
   const mode = (): Mode => (modes.querySelector<HTMLInputElement>("input:checked")?.value as Mode) ?? "lookup";
 
-  // The lookup answers from facts only; the language models may also use the page's copy.
-  const states: SourceStates = { live: { status: "loading" }, github: { status: "loading" } };
+  // The lookup answers from facts only; the language models may also use the page's longer copy.
+  const states: SourceStates = {
+    page: sourceState(profilePassages()),
+    live: { status: "loading" },
+    github: { status: "loading" },
+  };
   const copy = pagePassages();
-  let facts: Passage[] = [];
-  let corpus: Passage[] = copy;
+  let facts: Passage[] = profilePassages();
+  let corpus: Passage[] = [...facts, ...copy];
   let index = new KeywordIndex(corpus);
   let embedder: Worker | null = null;
   const vectors = new Map<string, number[]>();
   let embedding = false; // passages are being embedded
   let semantic = false; // they have been, so semantic search can rank questions
+  let mayLoad = canAutoLoad(navigator); // a question may still load the embedding model
   let generator: Worker | null = null;
   let generatorReady = false;
   let nextId = 1;
@@ -251,6 +252,7 @@ export function initAsk(root: HTMLElement): void {
     if (semantic) void embedPassages();
     if (waiting) void ask(waiting);
   }
+  offerExamples();
   void fetchLive().then((figures) => settleFeed("live", figures && livePassages(figures)));
   void fetchGitHub().then((github) => settleFeed("github", github && githubPassages(github)));
 
@@ -335,11 +337,14 @@ export function initAsk(root: HTMLElement): void {
           );
       }
     }
-    if (found?.kind === "loading" || found?.kind === "unavailable") {
+    // The page's own facts are always here, so only a feed can be loading or unavailable.
+    if ((found?.kind === "loading" || found?.kind === "unavailable") && found.source !== "page") {
       if (found.kind === "loading") waiting = q;
       renderMissing(result, found.kind, found.source);
       return;
     }
+    // No keyword matched, so meaning may. The cluster's model has its own context on the server and needs no search here.
+    if (!found && !answer.best && !semantic && mayLoad && how !== "cluster") startEmbedder();
     if (how === "lookup") {
       if (!found && !semantic) waiting = q;
       render(result, answer, q, (wantsExplanation(q) && handOff(q)) || tryExample());
@@ -356,6 +361,7 @@ export function initAsk(root: HTMLElement): void {
       if (ticket !== current) return;
       const notes = docs ? [...found, { id: "docs", topic: "Documentation from Context7", text: docs }] : found;
       if (!notes.length) {
+        if (embedder && !semantic) waiting = q; // asked again once semantic search can look
         render(result, answer, q, "Nothing I can find covers that, so the model won't guess.");
         return;
       }
@@ -450,6 +456,7 @@ export function initAsk(root: HTMLElement): void {
       show(embedRow, "idle", "Couldn't start in this browser, so search matches keywords.");
       worker.terminate();
       embedder = null;
+      mayLoad = false;
       semantic = false;
       for (const id of [...pending.keys()]) settle(id, null);
     };
@@ -518,20 +525,7 @@ export function initAsk(root: HTMLElement): void {
   embedRow.start.addEventListener("click", startEmbedder);
   generateRow.start.addEventListener("click", startGenerator);
 
-  if (canAutoLoad(navigator)) {
-    // The bottom margin of one viewport height starts the download that far before the section comes into view.
-    const near = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        near.disconnect();
-        startEmbedder();
-      },
-      { rootMargin: "0px 0px 100% 0px" },
-    );
-    near.observe(root);
-  } else {
-    embedRow.start.hidden = false;
-  }
+  embedRow.start.hidden = false;
 
   // A heading appears only for what works here: the browser has a WebGPU adapter, or the cluster-llm flag is on and
   // the cluster's model is answering.

@@ -1,46 +1,60 @@
-// The page's own copy: who I am, what I bring, my case studies, and the two paths this site draws. Each statement is
+// The page's own copy: who I am, my skills, what I bring, my case studies, and the two
+// paths this site draws. Each statement is
 // checked against Nick's repositories (Thedougler/homelab-ops at origin/main), the public thread it links or his own
 // words; no employer, date or figure goes here unless a source shows it. Live figures and a project's current state are
 // not copied here: they are queried (/api/live, /api/github). The language models read this copy too (pagePassages in
 // src/scripts/ask/search.ts).
 export const person = {
   name: "Nick Davenock",
-  role: "Platform, SRE and software engineer",
+  role: "Systems and infrastructure engineer",
+  alsoWelcome: "Platform and SRE roles are welcome too", // Nick's words (PRODUCT.md), for the lookup
+  // What a recruiter filters by. Nick approved each of these for the page (PRODUCT.md).
+  place: "Vancouver Island, BC (Pacific Time)",
+  arrangements: "Remote, hybrid or on-site, and open to relocating",
+  availability: "Full time, with two weeks' notice",
   github: "https://github.com/Thedougler",
   showcase: "https://mylab.nickdavenock.pro/",
 };
 
-// How I work, in my own words: the claim first, then where it shows. Each proof is on this page or in my repositories.
+// What sysadmin postings ask for, in the order they ask for it (PRODUCT.md). Each is running in homelab-ops, and links to
+// where a stranger can see it.
+export const skills = [
+  {
+    name: "Documentation",
+    tools: "Decision records, runbooks and public READMEs",
+    url: "https://github.com/Thedougler/hire.nickdavenock.pro#readme",
+  },
+  { name: "Monitoring", tools: "Prometheus, Loki, Tempo and Grafana", url: person.showcase },
+  { name: "Security", tools: "Kyverno, Rego and network policies", url: "#homelab" },
+  { name: "Backups", tools: "Longhorn, restic and PostgreSQL", url: person.showcase },
+  { name: "Networking", tools: "Cloudflare Tunnel, Traefik and DNS", url: "#request" },
+  { name: "Linux and scripting", tools: "Debian, Ansible, Python and Bash", url: person.github },
+  {
+    name: "Kubernetes and CI/CD",
+    tools: "K3s, Flux, OpenTofu and GitHub Actions",
+    url: "https://github.com/Thedougler/.github/blob/main/.github/workflows/project-ci.yml",
+  },
+];
+
+// How I work: the claim first, then where it shows. Each proof is on this page or in my repositories.
 export const about = {
-  lede: "I'm an engineer, a researcher, an artist and a philosopher. Generative AI is where all four meet.",
+  lede: "I'm self-taught: I learned by running my lab the way a team runs production.",
   traits: [
     {
-      title: "Right, or not done yet.",
-      body: "Half measures and hacks bother me, and I can't sleep with something misconfigured on my mind. When a node in my cluster rebooted twice, I followed the bug into the operator's source and took the fix upstream.",
+      title: "I measure before I brag.",
+      body: "This page's server answers in microseconds, and I check with Lighthouse that its first load stays under 350 kB.",
     },
     {
-      title: "Fast, with the numbers to show it.",
-      body: "I love squeezing every last ounce of horsepower out of hardware, and I measure before I brag. This page's server answers in microseconds, and I check with Lighthouse that its first load stays under 350 kB.",
+      title: "I take the better idea.",
+      body: "When a maintainer preferred another fix, I chose their approach over mine and wrote up the change, repository by repository.",
     },
     {
-      title: "Resourceful.",
-      body: "A lifetime of making do taught me to get the job done, and to get it done cheaply. GitHub's free plan has no required checks on private repositories, so I built the merge gate every one of my repositories now goes through.",
+      title: "I make do.",
+      body: "GitHub's free plan has no required checks on private repositories, so I built the merge gate all my active repositories go through.",
     },
     {
-      title: "Calm in a crunch.",
-      body: "A lifetime of adversity taught me to stay cool under pressure, and when it counts I lock in. My skills run wide with depth where it matters, and I keep my memory for judgement rather than for anything I can look up in a minute.",
-    },
-    {
-      title: "I engineer with AI.",
-      body: "I run my agents the way I'd run a team: they work from tickets, tests and policies judge their changes, and I own everything that ships. It's how one person keeps a production-grade platform moving.",
-    },
-    {
-      title: "Automation is my hobby.",
-      body: "I automate for fun, and I keep it proportional: an automation should cost no more than the risk it removes. Home Assistant runs my house on the same cluster as everything else, and my script will power-cycle a frozen server through its smart plug, but only after proving the machine will boot back up.",
-    },
-    {
-      title: "Technology is my calling.",
-      body: "I learn fast, adapt easily, and enjoy every new tool that solves an unusual problem. I spend most of every day thinking about how to solve problems with technology, and a particularly interesting one has cost me more than one night's sleep.",
+      title: "I automate in proportion.",
+      body: "My script will power-cycle a frozen server through its smart plug, but only after proving the machine will boot back up.",
     },
   ],
 };
@@ -49,42 +63,42 @@ export const about = {
 export const capabilities = [
   {
     title: "Shipping is routine",
-    body: "Four bare-metal nodes on K3s, and Git is the only way in. A software factory carries every active repository from ticket to production: single-use runners check each pull request, a merge gate lands it, and Flux deploys only what passed.",
+    body: "Four bare-metal machines run Kubernetes (K3s), with a Raspberry Pi beside them. Git is the only way in, and Flux deploys only what passed its checks.",
   },
   {
     title: "Bad releases undo themselves",
-    body: "Flagger tries each eligible app's update as a canary on live traffic and rolls it back on its own if it fails. A failed deploy reverts the update behind it and holds it.",
+    body: "Flagger tries each eligible app's update on live traffic first, and rolls it back if it fails.",
   },
   {
     title: "Unsafe changes are refused",
-    body: "Cloudflare, GitHub, the tailnet and ZFS are OpenTofu. Rego and Kyverno policies refuse unsafe changes, and an end-to-end suite proves them on a throwaway cluster.",
+    body: "Cloudflare, GitHub, the tailnet and ZFS are OpenTofu. Rego and Kyverno policies block what breaks the rules.",
   },
   {
     title: "Every alert is worth waking for",
-    body: "Prometheus, Loki, Tempo and Grafana. Critical alerts reach my phone at once; warnings wait for one digest, so every buzz needs me.",
+    body: "Critical alerts reach my phone at once. Warnings wait for one digest.",
   },
   {
     title: "Machines fail and the service carries on",
-    body: "A hardware watchdog resets a frozen node, and a node down for three minutes is fenced while its workloads move. When the fencing hit a bug, I traced it through the operator's source and took a fix upstream; the maintainer confirmed the bug.",
+    body: "A watchdog resets a frozen machine. One that's down for three minutes is fenced while its workloads move.",
   },
   {
     title: "AI agents do real work, safely",
-    body: "My agents file tickets, write the changes and open the pull requests, and I switch them on per repository from a Home Assistant dashboard. The same checks, policies and merge gate judge their work and mine.",
+    body: "Agents file tickets, write most changes and open pull requests. I decide what gets built, set the checks that judge it, and own what ships.",
   },
 ];
 
 type Link = { text: string; url: string };
 export type CaseStudy = {
   id: string;
-  title: string;
+  title: string; // the outcome, so a recruiter can forward it
+  result: string; // on the page at once, with the links; the rest unfolds
+  links: Link[];
   problem: string;
   constraint: string;
   decision: string;
   tradeOff: string;
   verification: string;
-  result: string;
-  steps?: { title: string; body: string; link: Link }[]; // what was found, answered and proposed, kept apart
-  links?: Link[];
+  steps?: { title: string; body: string }[]; // what was found, answered and proposed, kept apart
 };
 
 // Three projects, sysadmin work first. Every link is public. The copy never says whether a pull request is open or
@@ -94,91 +108,92 @@ export type CaseStudy = {
 export const caseStudies: CaseStudy[] = [
   {
     id: "double-reboot",
-    title: "Why a recovered node rebooted twice",
+    title: "I found the bug that rebooted a healthy server",
+    result:
+      "It was in an open-source tool that resets broken machines, and its maintainer confirmed it. My cluster runs my first patch, and I've proposed the change they asked for.",
+    links: [
+      { text: "My pull request", url: "https://github.com/medik8s/self-node-remediation/pull/408" },
+      {
+        text: "The maintainer's reply",
+        url: "https://github.com/medik8s/self-node-remediation/pull/408#issuecomment-7698281793",
+      },
+      {
+        text: "My proposal",
+        url: "https://github.com/medik8s/self-node-remediation/pull/408#issuecomment-7854513756",
+      },
+    ],
     problem:
-      "When a control-plane node in my cluster failed, it was reset and came back healthy. Then the operator that resets broken nodes reset it again. It happened twice.",
+      "A control-plane node in my cluster failed, was reset and came back healthy. Then the operator that resets broken nodes reset it again. It happened twice.",
     constraint:
-      "A node that hasn't rebooted yet must still be reset, because its workloads are about to start elsewhere and two copies could write to the same data. Switching the second reset off was never an option.",
+      "A node that hasn't rebooted yet must still be reset, or two copies of its workloads could write to the same data.",
     decision:
-      "I took the maintainer's approach over my own, and offered to move the part about the software fallback into its own pull request, so each change can be judged alone.",
+      "I took the maintainer's approach over my own, and offered to split out the software fallback so each change can be judged alone.",
     tradeOff:
       "My first patch touched one repository but trusted two machines' clocks to agree. Comparing boot IDs needs no clocks, but takes changes in four.",
     verification:
-      "Unit tests on the first patch cover boot times before, during and after the reset was ordered, and when the software fallback may fire. I left the full controller and end-to-end suites to the project's CI, and said so.",
-    result:
-      "The maintainer confirmed the bug. My own cluster runs the operator with my first patch; the boot ID rework and its regression test are proposals.",
+      "Unit tests cover boots before, during and after the reset order. I left the full end-to-end suites to the project's CI, and said so.",
     steps: [
       {
         title: "Diagnosis",
-        body: "Two defects in the operator's source. Other nodes call a node unhealthy for as long as the order to reset it exists, even after it has rebooted. And the software fallback stops waiting for the hardware watchdog after 30 seconds, when mine was set to 60.",
-        link: { text: "My pull request", url: "https://github.com/medik8s/self-node-remediation/pull/408" },
+        body: "Two defects. Other nodes call a node unhealthy while the order to reset it exists, even after it has rebooted. And the software fallback waits 30 seconds for the hardware watchdog, when mine was set to 60.",
       },
       {
         title: "Feedback",
-        body: "The maintainer called the second reboot a real issue and asked for a different approach: compare the node's boot ID, which also works when clocks differ. They asked for a regression test too.",
-        link: {
-          text: "The maintainer's reply",
-          url: "https://github.com/medik8s/self-node-remediation/pull/408#issuecomment-7698281793",
-        },
+        body: "The maintainer called the second reboot a real issue. They asked me to compare the node's boot ID instead, and to add a regression test.",
       },
       {
         title: "Proposed change",
-        body: "I agreed, and set out the rework repository by repository: record the boot ID when the reset is ordered, compare it before resetting again, and keep today's behaviour where there is none.",
-        link: {
-          text: "My boot ID proposal",
-          url: "https://github.com/medik8s/self-node-remediation/pull/408#issuecomment-7854513756",
-        },
+        body: "Record the boot ID when the reset is ordered, compare it before resetting again, and keep today's behaviour where there is none.",
       },
     ],
   },
   {
     id: "merge-gate",
     title: "Only what passes its checks reaches production",
-    problem:
-      "Between 18 and 21 December 2026, 21 merged pull requests turned the main branch of my lab's repository red. Deploying straight from it would have shipped them.",
-    constraint:
-      "GitHub's free plan has no required checks on private repositories, so nothing on GitHub's side stops a failing change from being merged.",
-    decision:
-      "I kept my own merge gate, and put a second check behind it: main is tested again after every merge, and the cluster deploys only a commit that passed.",
-    tradeOff:
-      "GitHub Pro has required checks built in, for a new recurring cost. Running my own gate costs nothing extra, but testing and watching it is my job.",
-    verification:
-      "The gate has its own tests, and an alert tells me when it stops finishing its rounds. It merges the exact commit it judged, so a later push can't slip in unseen.",
     result:
-      "One gate covers all my active repositories, and my projects share one CI workflow, which runs only the checks a change touches. A red main branch stays off the cluster.",
+      "One merge gate covers all my active repositories. When a merged change breaks the main branch anyway, it stays off the cluster.",
     links: [
       {
         text: "The shared CI workflow",
         url: "https://github.com/Thedougler/.github/blob/main/.github/workflows/project-ci.yml",
       },
     ],
+    problem:
+      "Between 18 and 21 December 2026, 21 merged pull requests broke the main branch of my lab's repository. Deploying straight from it would have shipped them.",
+    constraint:
+      "GitHub's free plan has no required checks on private repositories, so nothing on GitHub's side stops a failing change from being merged.",
+    decision:
+      "I kept my own merge gate and put a second check behind it: main is tested again after every merge, and the cluster deploys only a commit that passed.",
+    tradeOff:
+      "GitHub Pro has required checks built in, for a new recurring cost. My own gate costs nothing extra, but testing and watching it is my job.",
+    verification:
+      "The gate has its own tests, and an alert tells me when it stops. It merges the exact commit it judged, so a later push can't slip in.",
   },
   {
     id: "this-site",
     title: "This site, with its source open to read",
+    result:
+      "You're reading it. The text and links work without JavaScript, and the figures are queried live instead of typed in.",
+    links: [{ text: "This site's source", url: "https://github.com/Thedougler/hire.nickdavenock.pro" }],
     problem:
-      "Claims about infrastructure are easy to make and hard to check. This page has to show live proof, and still make sense when the systems behind that proof are down.",
+      "Claims about infrastructure are easy to make and hard to check. This page has to show live proof, and still make sense when the systems behind it are down.",
     constraint:
       "The first view has a budget of 350 kB, and no internal address or private repository's README may reach the page.",
-    decision:
-      "Astro builds the page ahead of time, and one Go binary serves it from memory. Figures are queried from my cluster and GitHub instead of being typed in.",
+    decision: "Astro builds the page ahead of time, and one Go binary serves it from memory.",
     tradeOff:
-      "A queried figure is missing when its source is down, where a typed one would still show. Missing is better than out of date, so the page hides what it can't fetch.",
+      "A queried figure is missing when its source is down. Missing is better than out of date, so the page hides what it can't fetch.",
     verification:
-      "Unit tests, then browser tests against the real server at phone and desktop sizes. They cover accessibility and what happens when GitHub or the cluster doesn't answer.",
-    result:
-      "The page you're reading: the text and links work without JavaScript, and the live parts fill in when their data arrives.",
-    links: [{ text: "This site's source", url: "https://github.com/Thedougler/hire.nickdavenock.pro" }],
+      "Unit tests, then browser tests against the real server at phone and desktop sizes. They cover accessibility, and GitHub or the cluster not answering.",
   },
 ];
 
+// What unfolds under a case study's result.
 export const caseStudyFacts = (c: CaseStudy): [label: string, body: string][] => [
   ["Problem", c.problem],
   ["Constraint", c.constraint],
   ["Decision", c.decision],
   ["Trade-off", c.tradeOff],
   ["Verification", c.verification],
-  ["Result", c.result],
 ];
 
 // Smaller work on other people's projects, each named for what it is: only a pull request is code.
@@ -187,13 +202,13 @@ export const contributions = [
     kind: "Code pull request",
     repo: "FairwindsOps/controller-utils",
     url: "https://github.com/FairwindsOps/controller-utils/pull/134",
-    body: "The search for what owns a workload failed when the owner belongs to the whole cluster, an error no permission could fix. My change ends the search there, comes with a test, and says how it fits beside another contributor's change to the same lines.",
+    body: "A search for a workload's owner failed when the owner belonged to the whole cluster. My change ends the search there, and comes with a test.",
   },
   {
     kind: "Bug report with a suggested fix",
     repo: "ThePhaseless/Byparr",
     url: "https://github.com/ThePhaseless/Byparr/issues/467",
-    body: "The README's cache setting hides the browser that ships in the container image, so it downloads again and no longer fits. I measured it, explained why and suggested two ways out.",
+    body: "A documented cache setting hides the browser that ships in the image, so it downloads again and no longer fits. I measured it and suggested two ways out.",
   },
 ];
 
@@ -231,26 +246,26 @@ export const deliveryPath = [
   {
     id: "push",
     name: "git push",
-    body: "Every pull request gets its own preview, and the factory's merge gate lands it once its checks pass.",
+    body: "Each pull request gets a preview, and the merge gate lands it once its checks pass.",
   },
   {
     id: "runner",
     name: "Self-hosted runner",
-    body: "A one-job runner pod starts on the cluster, runs the tests, and is thrown away.",
+    body: "A runner starts on the cluster, runs the tests and is thrown away.",
   },
   {
     id: "buildkit",
     name: "BuildKit",
-    body: "The cluster's shared BuildKit builds the image, smoke test first. If it fails, nothing ships.",
+    body: "The image is built and smoke-tested. If that fails, nothing ships.",
   },
   {
     id: "registry",
     name: "Registry",
-    body: "The image is pushed with an immutable tag, its SBOM and its build provenance.",
+    body: "The image gets an immutable tag, an SBOM and build provenance.",
   },
   {
     id: "flux",
     name: "Flux",
-    body: "Flux opens a pull request pinning the new digest, then rolls it out with no pod unavailable.",
+    body: "Flux pins the new digest and rolls it out with no pod unavailable.",
   },
 ];

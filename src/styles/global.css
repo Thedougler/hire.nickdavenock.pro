@@ -1,6 +1,7 @@
-/* Tokens (DESIGN.md says how to use them). The page is monochrome; green and amber only ever mean live activity, on the
-   cluster or in the visitor's browser, borrowed from a switch port's LEDs: green is a link that's up, amber is work in
-   progress. Red is an error. Light by default, dark when the visitor's system is. */
+/* Tokens (DESIGN.md says how to use them). Blue is the page's one accent: the band at the top, the main button, links and
+   focus. Green and amber only ever mean live activity, on the cluster or in the visitor's browser, borrowed from a switch
+   port's LEDs: green is a link that's up, amber is work in progress. Red is an error. Light by default, dark when the
+   visitor's system is. */
 :root {
   color-scheme: light dark;
   --bg: #fcfcfd;
@@ -9,6 +10,10 @@
   --ink: #121418;
   --muted: #5a616c;
   --faint: #b9bec6;
+  --field: #828994; /* a field's edge: at least 3:1 on --bg and --raise */
+  --accent: #1c49b8;
+  --on-accent: #ffffff;
+  --navy: #14307a;
   --up: #0f7f58;
   --activity: #c06400;
   --danger: #c0362c;
@@ -27,7 +32,7 @@
   --space-s: clamp(0.75rem, 0.7rem + 0.25vw, 1rem);
   --space-m: clamp(1.25rem, 1.1rem + 0.6vw, 1.75rem);
   --space-l: clamp(2.25rem, 1.8rem + 2vw, 3.5rem);
-  --space-xl: clamp(5rem, 3.5rem + 6vw, 9rem);
+  --space-xl: clamp(4rem, 3rem + 4vw, 7rem);
 
   --measure: 60ch;
   --wide: 68rem;
@@ -45,10 +50,30 @@
     --ink: #eceef1;
     --muted: #979ea9;
     --faint: #3b4048;
+    --field: #6b727d;
+    --accent: #9db7ff;
+    --on-accent: #0c0e11;
+    --navy: #122a68;
     --up: #3ccf8e;
     --activity: #f5a524;
     --danger: #ff8b7e;
   }
+}
+
+/* The navy band (header and hero), the same in light and dark: it sets the tokens again for a dark blue ground, so
+   everything inside follows. */
+.band {
+  --bg: var(--navy);
+  --ink: #ffffff;
+  --muted: #d3dcf5;
+  --line: #7f95d1;
+  --faint: #7f95d1;
+  --accent: #ffffff;
+  --on-accent: #14307a;
+  --up: #3ccf8e;
+  --activity: #f5a524;
+  background: var(--bg);
+  color: var(--ink);
 }
 
 *,
@@ -84,6 +109,8 @@ body {
   line-height: 1.55;
   font-kerning: normal;
   -webkit-font-smoothing: antialiased;
+  accent-color: var(--accent);
+  caret-color: var(--accent);
 }
 
 h1,
@@ -105,28 +132,37 @@ h3 {
 }
 p {
   margin: 0;
-  text-wrap: pretty;
+}
+p,
+dd,
+li {
+  text-wrap: pretty; /* no paragraph ends on a word of its own */
 }
 p + p {
   margin-top: 0.8em;
 }
 ::selection {
-  background: color-mix(in oklab, var(--up) 28%, transparent);
+  background: color-mix(in oklab, var(--accent) 24%, transparent);
 }
 
 a {
   color: inherit;
-  text-decoration-color: var(--faint);
+  text-decoration-color: var(--accent);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.22em;
-  transition: text-decoration-color 150ms;
+  transition: color 150ms;
 }
 a:hover {
-  text-decoration-color: currentColor;
+  color: var(--accent);
+}
+/* A link that stands alone, not in a sentence, is at least 24px tall to press. */
+.tap {
+  display: inline-block;
+  padding-block: 0.3em;
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 6px;
 }
@@ -138,8 +174,8 @@ a:hover {
 .skip:focus {
   left: var(--space-s);
   top: var(--space-s);
-  background: var(--ink);
-  color: var(--bg);
+  background: var(--accent);
+  color: var(--on-accent);
   padding: 0.5em 1em;
   z-index: 10;
 }
@@ -151,6 +187,9 @@ a:hover {
 section {
   padding-block: var(--space-xl) 0;
   scroll-margin-top: 3rem;
+}
+:is(h3, article)[id] {
+  scroll-margin-top: 5rem; /* clear of the sticky header */
 }
 section > .wrap > h2 {
   margin-bottom: var(--space-l);
@@ -187,17 +226,19 @@ section > .wrap > h2:has(+ .lede) {
 }
 .button:hover {
   border-color: var(--muted);
+  color: var(--ink);
 }
 .button:active {
   transform: translateY(1px);
 }
 .button.primary {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 .button.primary:hover {
-  background: color-mix(in oklab, var(--ink) 84%, var(--bg));
+  color: var(--on-accent);
+  background: color-mix(in oklab, var(--accent) 86%, var(--bg));
 }
 .button[aria-disabled="true"] {
   opacity: 0.55;
@@ -230,7 +271,7 @@ section > .wrap > h2:has(+ .lede) {
   font: inherit;
   color: var(--ink);
   background: var(--raise);
-  border: 1px solid transparent;
+  border: 1px solid var(--field);
   border-radius: var(--radius);
   padding: 0.75em 0.9em;
   width: 100%;
@@ -239,12 +280,17 @@ section > .wrap > h2:has(+ .lede) {
     background-color 150ms;
 }
 .form :is(input, textarea):hover {
-  border-color: var(--line);
+  border-color: var(--ink);
 }
 .form :is(input, textarea):focus-visible {
-  outline: none;
-  border-color: var(--ink);
+  outline-offset: -1px;
+  border-radius: var(--radius);
+  border-color: var(--accent);
   background: var(--bg);
+}
+.form .problem {
+  color: var(--danger);
+  font-size: var(--step--1);
 }
 .form :is(input, textarea)[aria-invalid="true"] {
   border-color: var(--danger);
@@ -311,13 +357,13 @@ section > .wrap > h2:has(+ .lede) {
     opacity: 0;
   }
   :root[data-motion] [data-shown="reveal"] {
-    animation: settle 900ms var(--ease-settle) both;
+    animation: settle 260ms var(--ease-out) both;
   }
 }
 @keyframes settle {
   from {
     opacity: 0;
-    transform: translateY(1.25rem);
+    transform: translateY(0.5rem);
   }
 }
 @keyframes draw-down {

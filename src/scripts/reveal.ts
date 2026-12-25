@@ -2,33 +2,40 @@
 // stays smooth however the page is scrolled (a scroll-linked one steps with every wheel notch and can stop half-faded).
 // Hooks: section headings and ledes, [data-reveal], each child of [data-reveal-children] (children added later, like
 // the stats and projects, are watched too), and [data-draw], whose line draws itself. Blocks already on screen are shown
-// at once, so nothing flickers; with reduced motion, or without IntersectionObserver, nothing is hidden at all.
+// at once, so nothing flickers. A jump to a section shows everything first, so it never lands on an empty screen. With
+// reduced motion, or without IntersectionObserver, nothing is hidden at all.
 const TARGETS = "section > .wrap > h2, section > .wrap > .lede, [data-reveal], [data-reveal-children] > *, [data-draw]";
-const STAGGER_MS = 70;
 
 export function initReveal(doc: Document = document): void {
   const win = doc.defaultView;
   if (!win || typeof IntersectionObserver !== "function" || win.matchMedia("(prefers-reduced-motion: reduce)").matches)
     return;
 
-  // Blocks entering together settle one after another, in page order.
+  let still = false; // the visitor has jumped, so nothing waits any more
   const io = new IntersectionObserver(
     (entries) => {
-      entries
-        .filter((e) => e.isIntersecting)
-        .forEach((e, i) => {
-          (e.target as HTMLElement).style.animationDelay = `${i * STAGGER_MS}ms`;
-          e.target.setAttribute("data-shown", "reveal");
-          io.unobserve(e.target);
-        });
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        e.target.setAttribute("data-shown", "reveal");
+        io.unobserve(e.target);
+      }
     },
     { rootMargin: "0px 0px -8% 0px" },
   );
   const watch = (el: Element) => {
     if (el.hasAttribute("data-shown")) return;
-    if (el.getBoundingClientRect().top < win.innerHeight) el.setAttribute("data-shown", "");
+    if (still || el.getBoundingClientRect().top < win.innerHeight) el.setAttribute("data-shown", "");
     else io.observe(el);
   };
+  const showAll = () => {
+    still = true;
+    io.disconnect();
+    doc.querySelectorAll(TARGETS).forEach(watch);
+  };
+  doc.addEventListener("click", (e) => {
+    if ((e.target as Element).closest?.('a[href^="#"]')) showAll();
+  });
+  win.addEventListener("hashchange", showAll);
 
   doc.querySelectorAll(TARGETS).forEach(watch);
   const added = new MutationObserver((records) => {

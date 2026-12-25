@@ -1,20 +1,29 @@
+---
+import { person } from "../data/site";
+---
+
 <section id="contact" aria-labelledby="contact-title">
   <div class="wrap contact">
     <h2 id="contact-title">Tell me about the role</h2>
-    <p class="lede">Send your message with the address I can reply to.</p>
+    <p class="lede">
+      I'm on {person.place}, and available {person.availability[0].toLowerCase() + person.availability.slice(1)}.
+    </p>
 
     <form class="form" method="post" action="/api/contact" data-contact data-reveal novalidate>
       <div class="field">
         <label for="c-name">Your name</label>
         <input id="c-name" name="name" autocomplete="name" required maxlength="120" />
+        <p class="problem" id="c-name-problem" data-problem="name" hidden></p>
       </div>
       <div class="field">
         <label for="c-email">Your email</label>
         <input id="c-email" name="email" type="email" autocomplete="email" required maxlength="254" />
+        <p class="problem" id="c-email-problem" data-problem="email" hidden></p>
       </div>
       <div class="field full">
         <label for="c-message">Message</label>
         <textarea id="c-message" name="message" rows="6" required minlength="10" maxlength="4000"></textarea>
+        <p class="problem" id="c-message-problem" data-problem="message" hidden></p>
       </div>
       <div class="trap" aria-hidden="true">
         <label for="c-website">Leave this empty</label>

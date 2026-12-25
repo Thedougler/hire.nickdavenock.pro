@@ -2,7 +2,7 @@
 import { person } from "../data/site";
 ---
 
-<header class="site-header" data-header>
+<header class="site-header band" data-header>
   <div class="wrap bar">
     <a class="wordmark" href="#top">{person.name}</a>
     <nav aria-label="Site">
@@ -11,26 +11,28 @@ import { person } from "../data/site";
         <li><a href="#homelab">My lab</a></li>
         <li><a href="#ai">AI</a></li>
         <li><a href="#contact">Contact</a></li>
-        <li><a href={person.showcase}>Dashboard</a></li>
+        <li>
+          <a href={person.showcase}>
+            Live dashboard
+            <!-- Lucide's arrow-up-right (ISC): this one leaves the site. -->
+            <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+              <path d="M7 7h10v10M7 17 17 7"></path>
+            </svg>
+          </a>
+        </li>
       </ul>
     </nav>
   </div>
 </header>
 
 <style>
-  /* At the top the hero's name is the headline, so the bar shows its own name and its rule only once that has scrolled
-     under it (data-past, set below): a short fade on its own clock, smooth however the page is scrolled. */
+  /* The hero's band runs up into the bar, which stays navy down the page. At the top the hero's name is the headline, so
+     the bar shows its own name only once that has scrolled under it (data-past, set below): a short fade on its own
+     clock, smooth however the page is scrolled. */
   .site-header {
     position: sticky;
     top: 0;
     z-index: 5;
-    background: color-mix(in oklab, var(--bg) 80%, transparent);
-    backdrop-filter: saturate(1.4) blur(14px);
-    border-bottom: 1px solid transparent;
-    transition: border-color 250ms var(--ease-out);
-  }
-  .site-header[data-past] {
-    border-bottom-color: var(--line);
   }
   .bar {
     display: flex;
@@ -59,33 +61,43 @@ import { person } from "../data/site";
   }
   ul {
     display: flex;
-    gap: clamp(0.85rem, 3vw, 1.75rem);
+    gap: clamp(0.2rem, 1.5vw, 1rem);
     list-style: none;
-    margin: 0;
+    margin: 0 -0.4rem 0 0;
     padding: 0;
   }
+  /* Each link fills the bar's height, so it is easy to press. */
   nav a {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 1.5rem;
+    min-height: 2.75rem;
+    padding-inline: 0.4rem;
     text-decoration: none;
+    white-space: nowrap;
     color: var(--muted);
     font-size: var(--step--1);
     transition: color 150ms;
   }
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
   nav a:hover {
     color: var(--ink);
   }
-  /* Narrow screens keep the links that matter most, Contact and the live dashboard, dropping the others in turn. */
-  @media (max-width: 30rem) {
+  /* Narrow screens keep the page's own sections and drop the dashboard first, which my lab links to as well. */
+  @media (max-width: 34rem) {
+    nav li:nth-child(5) {
+      display: none;
+    }
+  }
+  @media (max-width: 22.5rem) {
     nav li:nth-child(3) {
-      display: none;
-    }
-  }
-  @media (max-width: 26rem) {
-    nav li:nth-child(2) {
-      display: none;
-    }
-  }
-  @media (max-width: 24rem) {
-    nav li:first-child {
       display: none;
     }
   }

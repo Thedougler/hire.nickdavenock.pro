@@ -2,10 +2,10 @@
 // cluster's model as the start of its system prompt (server/llm.go); the rest is queried live. Built from the same
 // sources as the page, so the two never disagree.
 import type { APIRoute } from "astro";
-import { pagePassages } from "../scripts/ask/search";
+import { pagePassages, profilePassages } from "../scripts/ask/search";
 import { SYSTEM } from "../scripts/ask/prompt";
 
-export const GET: APIRoute = () =>
-  new Response(JSON.stringify({ system: SYSTEM, notes: pagePassages().map(({ topic, text }) => ({ topic, text })) }), {
-    headers: { "Content-Type": "application/json" },
-  });
+export const GET: APIRoute = () => {
+  const notes = [...profilePassages(), ...pagePassages()].map(({ topic, text }) => ({ topic, text }));
+  return new Response(JSON.stringify({ system: SYSTEM, notes }), { headers: { "Content-Type": "application/json" } });
+};

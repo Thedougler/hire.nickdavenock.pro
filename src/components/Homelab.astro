@@ -8,13 +8,17 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
     <h2 id="homelab-title">My lab</h2>
     <p class="lede">You'd trust a mechanic whose own car runs well. Here's mine, running right now.</p>
 
-    <!-- Live figures from the cluster's Prometheus (the same as the public dashboard) and the year's output from GitHub;
-         hidden unless they arrive. -->
+    <!-- The live figures that aren't beside my name (HEADLINE in live.ts), from the cluster's Prometheus, as on the public
+         dashboard, and the year's output from GitHub. Hidden unless they arrive, and it names only the sources that
+         answered. -->
     <div class="live" data-stats hidden>
       <dl class="stats" data-stats-list data-reveal-children></dl>
       <p class="source">
-        <span class="led" data-up></span> Live from <a href={person.showcase}>my public dashboard</a> and
-        <a href={person.github}>GitHub</a>
+        <span class="led" data-up></span>
+        <span
+          >Live from <a class="tap" href={person.showcase} data-from-live>my public dashboard</a
+          ><span data-from-both> and </span><a class="tap" href={person.github} data-from-github>GitHub</a></span
+        >
       </p>
     </div>
 
@@ -26,7 +30,7 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
     </dl>
 
     <!-- As built, the route is a generic example and says so. The trace makes it this visit's (src/scripts/trace.ts). -->
-    <h3 class="path-title">How a request gets here</h3>
+    <h3 class="path-title" id="request">How a request gets here</h3>
     <div class="route" data-route data-reveal>
       <div class="track">
         <div class="origin" aria-hidden="true">
@@ -95,7 +99,7 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
   }
   @media (min-width: 62rem) {
     .stats {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
     }
   }
   /* The figure reads first visually but the label first in the DOM; flex-end keeps every figure on its row's top line
@@ -112,7 +116,6 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
     font-weight: 600;
     letter-spacing: -0.035em;
     line-height: 1;
-    font-variant-numeric: tabular-nums;
   }
   .stats :global(dt) {
     color: var(--muted);
@@ -143,6 +146,7 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
     }
   }
   .capabilities dt {
+    text-wrap: balance;
     font-weight: 600;
     font-size: var(--step-0);
     margin-bottom: 0.35em;
@@ -417,7 +421,7 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
 </style>
 
 <script>
-  import { fetchLive, stats } from "../scripts/live";
+  import { fetchLive, isHeadline, stats } from "../scripts/live";
   import { fetchGitHub, githubStats } from "../scripts/github";
   import { initRoute } from "../scripts/trace";
 
@@ -428,8 +432,15 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
   const list = root?.querySelector<HTMLElement>("[data-stats-list]");
   if (root && list) {
     void Promise.all([fetchLive(), fetchGitHub()]).then(([figures, github]) => {
-      const shown = [...(figures ? stats(figures) : []), ...(github ? githubStats(github) : [])];
+      const fromLive = figures ? stats(figures).filter((s) => !isHeadline(s)) : [];
+      const fromGitHub = github ? githubStats(github) : [];
+      const shown = [...fromLive, ...fromGitHub];
       if (!shown.length) return;
+      const source = (name: string, on: boolean) =>
+        (root.querySelector<HTMLElement>(`[data-from-${name}]`)!.hidden = !on);
+      source("live", fromLive.length > 0);
+      source("github", fromGitHub.length > 0);
+      source("both", fromLive.length > 0 && fromGitHub.length > 0);
       list.replaceChildren(
         ...shown.map((s, i) => {
           const item = document.createElement("div");

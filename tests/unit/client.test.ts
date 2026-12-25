@@ -4,7 +4,7 @@ import { hopValues, timing, fetchTrace, initServed, initRoute, type Trace } from
 import { stats } from "../../src/scripts/live";
 import { previewOn, fetchFlags } from "../../src/scripts/flags";
 import { parseEvents, askCluster } from "../../src/scripts/ask/cluster";
-import { validate } from "../../src/scripts/contact";
+import { initContact, validate } from "../../src/scripts/contact";
 import { referrerHost } from "../../src/scripts/rum";
 import { githubStats, type GitHubFacts } from "../../src/scripts/github";
 import { projectMeta, pullState, renderProjects, showPullStates, upstreamMeta } from "../../src/scripts/projects";
@@ -31,16 +31,11 @@ describe("trace", () => {
 });
 
 describe("the hero's trace sentence", () => {
-  // The same slots as Hero.astro.
+  // The same slot as Hero.astro.
   const served = () => {
-    document.body.innerHTML = `<p data-trace><span data-waiting>Stand-in.</span><span data-arrived hidden>Reached pod <strong data-value="pod"></strong> in my cluster<span data-via>, through Cloudflare in <strong data-value="edge"></strong>,</span> in <strong data-value="rtt"></strong> round trip.</span></p>`;
+    document.body.innerHTML = `<p data-trace>From my home.<span data-arrived hidden> Answered in <strong data-value="rtt"></strong>.</span></p>`;
     return document.querySelector<HTMLElement>("[data-trace]")!;
   };
-  const shown = (root: HTMLElement) =>
-    Array.from(root.querySelectorAll<HTMLElement>("[data-arrived] > *, [data-arrived] [data-via] > *"))
-      .filter((el) => !el.closest("[hidden]"))
-      .map((el) => el.textContent)
-      .join("|");
   const trace = (over: Partial<Trace>): Trace => ({
     pod: "portfolio-7d9f",
     edge: "YVR",
@@ -50,22 +45,14 @@ describe("the hero's trace sentence", () => {
     ...over,
   });
 
-  it("names the pod, the edge and the round trip, as text", async () => {
+  it("adds the round trip once the trace is in", async () => {
     const root = served();
-    await initServed(root, async () => trace({ pod: "<img src=x>" }));
+    await initServed(root, async () => trace({}));
     expect(root.dataset.state).toBe("live");
-    expect(root.querySelector("[data-waiting]")!.hasAttribute("hidden")).toBe(true);
-    expect(root.querySelector("[data-arrived]")!.textContent).toBe(
-      "Reached pod <img src=x> in my cluster, through Cloudflare in YVR, in 84 ms round trip.",
-    );
-    expect(root.querySelector("img")).toBeNull();
+    expect(root.querySelector("[data-arrived]")!.hasAttribute("hidden")).toBe(false);
+    expect(root.textContent).toBe("From my home. Answered in 84 ms.");
   });
-  it("leaves Cloudflare out of a LAN visit", async () => {
-    const root = served();
-    await initServed(root, async () => trace({ edge: null }));
-    expect(shown(root)).toBe("portfolio-7d9f|84 ms");
-  });
-  it("keeps the stand-in when the trace can't be fetched", async () => {
+  it("says nothing of this visit when the trace can't be fetched", async () => {
     const root = served();
     await initServed(root, async () => null);
     expect(root.dataset.state).toBeUndefined();
@@ -268,6 +255,34 @@ describe("contact validation", () => {
       "email",
       "message",
     ]);
+  });
+});
+
+describe("the contact form's problems", () => {
+  it("shows each problem under its own field, and takes it away once that field is right", () => {
+    document.body.innerHTML = `<form><input name="name"><p id="n" data-problem="name" hidden></p>
+      <input name="email"><p id="e" data-problem="email" hidden></p>
+      <textarea name="message"></textarea><p id="m" data-problem="message" hidden></p>
+      <input name="started" data-started><button type="submit"></button><p data-status></p></form>`;
+    const form = document.querySelector("form")!;
+    initContact(form);
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    const name = form.querySelector<HTMLInputElement>('[name="name"]')!;
+    const line = form.querySelector<HTMLElement>("#n")!;
+    expect([line.textContent, line.hidden, name.getAttribute("aria-describedby")]).toEqual([
+      "Enter your name.",
+      false,
+      "n",
+    ]);
+    expect(form.querySelector("#e")!.textContent).toBe("Enter an email address I can reply to.");
+    name.value = "Ada";
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+    expect([line.hidden, name.hasAttribute("aria-invalid"), name.hasAttribute("aria-describedby")]).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(form.querySelector<HTMLElement>("#e")!.hidden).toBe(false);
   });
 });
 

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { ask, GITHUB, LIVE, settledModel } from "./fixtures";
+import { ask, GITHUB, LIVE, settledModel, turnOnModel } from "./fixtures";
 import { person } from "../../src/data/site";
 
 // The real in-browser model, end to end: it downloads from the Hugging Face Hub (about 35 MB) and runs on the
@@ -11,7 +11,7 @@ import { person } from "../../src/data/site";
 const MODEL_STALLED = 180_000;
 test.skip(({ browserName }) => browserName !== "chromium", "Chromium only");
 
-test("the AI model loads by itself near the AI section and answers by semantic search", async ({ page }, testInfo) => {
+test("the AI model answers by semantic search once it is on", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "one size is enough for the model");
   test.setTimeout(MODEL_STALLED);
   await page.route("**/api/github", (r) => r.fulfill({ json: GITHUB }));
@@ -65,7 +65,7 @@ async function openAndWaitForModel(page: Page) {
   page.on("requestfailed", (r) => logs.push(`request failed: ${r.url()} ${r.failure()?.errorText}`));
   await page.route("**/api/live", (r) => r.fulfill({ json: LIVE }));
   await page.goto("/");
-  await page.locator("#ai").scrollIntoViewIfNeeded();
+  await turnOnModel(page);
   await expect(await settledModel(page), logs.join("\n")).toContainText("Running on your");
 }
 
@@ -101,7 +101,7 @@ test("with the embedding worker failing on a question, that question still rende
   await page.route("**/api/github", (r) => r.fulfill({ json: GITHUB }));
   await page.route("https://huggingface.co/**", (r) => r.abort());
   await page.goto("/");
-  await page.locator("#ai").scrollIntoViewIfNeeded();
+  await turnOnModel(page);
   await expect(await settledModel(page)).toContainText("Running on your");
   const result = await ask(page, "favourite pizza topping");
   expect(await result.textContent(), "the failed embedding left the question unanswered").toContain(
@@ -123,7 +123,7 @@ test("a fact that arrives during the embedding's first run is embedded once it f
   });
   await page.route("https://huggingface.co/**", (r) => r.abort());
   await page.goto("/");
-  await page.locator("#ai").scrollIntoViewIfNeeded();
+  await turnOnModel(page);
   // The first corpus embedding is now held; the GitHub facts reach the page while it runs.
   await expect.poll(() => page.evaluate(() => (window as unknown as { __embeds: string[][] }).__embeds.length)).toBe(1);
   const response = page.waitForResponse("**/api/github");

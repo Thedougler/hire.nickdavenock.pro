@@ -8,6 +8,7 @@ import {
   livePassages,
   lookupSource,
   pagePassages,
+  profilePassages,
   semanticRank,
   sourceState,
   tokenize,
@@ -82,7 +83,7 @@ const github: GitHubFacts = {
   pinned: [],
   upstream: [],
 };
-const facts = [...live, ...githubPassages(github)];
+const facts = [...profilePassages(), ...live, ...githubPassages(github)];
 const index = new KeywordIndex(facts);
 const top = (q: string) => answerFrom(index.search(q), "keyword").best?.passage.id;
 
@@ -90,6 +91,11 @@ describe("looking up facts", () => {
   // Each example question on the page (suggestions in Ask.astro), and wording a recruiter might use, must land on the
   // figure that answers it.
   it.each([
+    ["Are you open to relocating?", "me-place"],
+    ["Is Nick available and where is he based?", "me-availability"],
+    ["Do you work remote?", "me-place"],
+    ["What role are you looking for?", "me-role"],
+    ["What did you do for the double reboot?", "result-double-reboot"],
     ["How many pods are running right now?", "live-pods"],
     ["What's the uptime this week?", "live-health"],
     ["How often do you deploy?", "live-automation"],
@@ -111,6 +117,7 @@ describe("looking up facts", () => {
 
 // Each example question, the figure it is bound to and the feed that holds that figure (Ask.astro's suggestions).
 const examples: [string, string, Source][] = [
+  ["Are you open to relocating?", "me-place", "page"],
   ["How many pods are running right now?", "live-pods", "live"],
   ["What's the uptime this week?", "live-health", "live"],
   ["How often do you deploy?", "live-automation", "live"],
@@ -118,12 +125,13 @@ const examples: [string, string, Source][] = [
   ["What languages do you write?", "github-languages", "github"],
 ];
 const readyStates = (): Record<Source, SourceState> => ({
+  page: { status: "ready", passages: profilePassages() },
   live: { status: "ready", passages: live },
   github: { status: "ready", passages: githubPassages(github) },
 });
 
 describe("example questions", () => {
-  it("binds each example to one fact and one source, and answers from that fact when both feeds have data", () => {
+  it("binds each example to one fact and one source, and answers from that fact when every source has data", () => {
     expect(EXAMPLES).toEqual(examples.map(([question, fact, source]) => ({ question, fact, source })));
     for (const [question, fact] of examples) {
       const hit = lookupSource(question, readyStates());
@@ -133,20 +141,22 @@ describe("example questions", () => {
 
   // A missing feed, a failed feed or a feed without the bound figure must never answer with another topic's figure.
   it.each<[string, string, () => Record<Source, SourceState>, unknown]>([
-    ...examples.flatMap<[string, string, () => Record<Source, SourceState>, unknown]>(([question, , source]) => [
-      [
-        `${question} (${source} empty)`,
-        question,
-        () => ({ ...readyStates(), [source]: sourceState(source === "live" ? livePassages({}) : []) }),
-        { kind: "unavailable", source },
-      ],
-      [
-        `${question} (${source} failed)`,
-        question,
-        () => ({ ...readyStates(), [source]: sourceState(null) }),
-        { kind: "unavailable", source },
-      ],
-    ]),
+    ...examples
+      .filter(([, , source]) => source !== "page")
+      .flatMap<[string, string, () => Record<Source, SourceState>, unknown]>(([question, , source]) => [
+        [
+          `${question} (${source} empty)`,
+          question,
+          () => ({ ...readyStates(), [source]: sourceState(source === "live" ? livePassages({}) : []) }),
+          { kind: "unavailable", source },
+        ],
+        [
+          `${question} (${source} failed)`,
+          question,
+          () => ({ ...readyStates(), [source]: sourceState(null) }),
+          { kind: "unavailable", source },
+        ],
+      ]),
     [
       "pods while live loads",
       "How many pods are running right now?",
@@ -251,9 +261,12 @@ describe("the page's copy", () => {
   const visits = requestPath.flatMap((h) =>
     h.visit ? [[`${h.id} visit`, `${h.visit.cloudflare} ${h.visit.direct}`]] : [],
   );
-  it.each([...pagePassages().map((p) => [p.id, p.text]), ...visits])("%s is public-safe", (_, text) => {
-    for (const re of forbidden) expect(text).not.toMatch(re);
-  });
+  it.each([...[...profilePassages(), ...pagePassages()].map((p) => [p.id, p.text]), ...visits])(
+    "%s is public-safe",
+    (_, text) => {
+      for (const re of forbidden) expect(text).not.toMatch(re);
+    },
+  );
 });
 
 describe("semantic ranking", () => {

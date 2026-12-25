@@ -25,8 +25,7 @@ import Sources from "./Sources.astro";
 
       <div class="panel" data-panel="lookup">
         <p class="intro">
-          Facts shouldn't be generated. A small model in your browser matches your question to a live figure, and shows
-          it word for word.
+          Facts shouldn't be generated. This finds the one that answers you, and shows it word for word.
         </p>
         <Sources items={["huggingface", "prometheus", "github"]} />
         <ul class="models">
@@ -34,7 +33,7 @@ import Sources from "./Sources.astro";
             <span class="led" data-led></span>
             <span class="name">BGE small</span>
             <span class="state"
-              ><span data-state aria-live="polite">Finds the write-up that answers you.</span>
+              ><span data-state aria-live="polite">Matches meaning when no word matches.</span>
               <span class="detail" data-detail></span></span
             >
             <span class="action">
@@ -94,13 +93,13 @@ import Sources from "./Sources.astro";
           id="ask-input"
           name="q"
           type="search"
-          placeholder="Ask about my lab or my work"
+          placeholder="Ask about me or my lab"
           autocomplete="off"
           maxlength="300"
         />
         <button class="button primary" type="submit">Ask</button>
       </form>
-      <!-- An example shows once the figure that answers it has arrived (offerExamples in controller.ts). -->
+      <!-- An example shows once the fact that answers it has arrived (offerExamples in controller.ts). -->
       <ul class="suggestions" aria-label="Example questions" data-examples hidden>
         {EXAMPLES.map(({ question }) => <li hidden>
           <button type="button" class="chip" data-suggest>{question}</button>
@@ -154,7 +153,7 @@ import Sources from "./Sources.astro";
     text-underline-offset: 0.4em;
   }
   .mode:has(:focus-visible) {
-    outline: 2px solid var(--ink);
+    outline: 2px solid var(--accent);
     outline-offset: 3px;
     border-radius: 6px;
   }
@@ -256,13 +255,18 @@ import Sources from "./Sources.astro";
     display: flex;
     gap: var(--space-xs);
     padding: 0.375rem;
-    border: 1px solid var(--line);
+    border: 1px solid var(--field);
     border-radius: 14px;
     background: var(--raise);
     transition: border-color 150ms;
   }
   .query:focus-within {
-    border-color: var(--muted);
+    border-color: var(--accent);
+    outline: 1px solid var(--accent);
+  }
+  .query input::placeholder {
+    color: var(--muted);
+    opacity: 1; /* Firefox fades it below 4.5:1 otherwise */
   }
   .query input {
     flex: 1;
