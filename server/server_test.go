@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -1377,6 +1379,108 @@ func TestGitHubUnavailable(t *testing.T) {
 	h := newGitHubApp(t, config{}, newFakeGitHub(t, &atomic.Int32{}, &failing).URL, &clock).siteHandler()
 	if rec := get(t, h, "/api/github", nil); rec.Code != 503 || rec.Body.String() != want {
 		t.Errorf("GitHub failing with nothing cached: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// newFakeGitHubRecording answers GraphQL like newFakeGitHub, counting the calls and keeping the Authorization header of
+// the last one in last.
+func newFakeGitHubRecording(t *testing.T, calls *atomic.Int32, last *atomic.Value) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		last.Store(r.Header.Get("Authorization"))
+		var req struct {
+			Query string `json:"query"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Errorf("GraphQL body: %v", err)
+		}
+		_, _ = io.WriteString(w, answerGitHub(t, req.Query, githubAnswer))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// newGitHubTokenFileApp is a test app whose GitHub token is read from path, reading GitHub at github, on a clock the
+// test moves.
+func newGitHubTokenFileApp(t *testing.T, path, github string, clock *atomic.Int64) *app {
+	t.Helper()
+	a := newTestApp(t, config{githubTokenFile: path})
+	a.github.url = github
+	a.github.now = func() time.Time { return time.Unix(clock.Load(), 0) }
+	return a
+}
+
+func lastAuthorization(last *atomic.Value) string {
+	got, _ := last.Load().(string)
+	return got
+}
+
+// The token file is a Kubernetes Secret: the mount adds a trailing newline, which is not part of the token.
+func TestGitHubTokenFileTrailingNewline(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(path, []byte("gh-token-1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	var last atomic.Value
+	var clock atomic.Int64
+	clock.Store(1_800_000_000)
+	h := newGitHubTokenFileApp(t, path, newFakeGitHubRecording(t, &calls, &last).URL, &clock).siteHandler()
+	if rec := get(t, h, "/api/github", nil); rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if got := lastAuthorization(&last); got != "bearer gh-token-1" {
+		t.Errorf("GitHub got Authorization %q, want %q", got, "bearer gh-token-1")
+	}
+}
+
+// The cluster renews the token file in place. Once the hour's cache has expired, the next refresh uses the new token.
+func TestGitHubTokenFileRenewedInPlace(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(path, []byte("gh-token-1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	var last atomic.Value
+	var clock atomic.Int64
+	clock.Store(1_800_000_000)
+	h := newGitHubTokenFileApp(t, path, newFakeGitHubRecording(t, &calls, &last).URL, &clock).siteHandler()
+	if rec := get(t, h, "/api/github", nil); rec.Code != 200 {
+		t.Fatalf("first answer: %d %s", rec.Code, rec.Body)
+	}
+	if err := os.WriteFile(path, []byte("gh-token-2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	clock.Add(61 * 60)
+	if rec := get(t, h, "/api/github", nil); rec.Code != 200 {
+		t.Fatalf("after renewal: %d %s", rec.Code, rec.Body)
+	}
+	if got := lastAuthorization(&last); got != "bearer gh-token-2" {
+		t.Errorf("GitHub got Authorization %q after the token file was renewed, want %q", got, "bearer gh-token-2")
+	}
+}
+
+// A token file that does not exist yet is the same as no token: 503, and GitHub is not asked. Once it appears, the
+// next request answers at once.
+func TestGitHubTokenFileAppearsLater(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "token")
+	var calls atomic.Int32
+	var last atomic.Value
+	var clock atomic.Int64
+	clock.Store(1_800_000_000)
+	h := newGitHubTokenFileApp(t, path, newFakeGitHubRecording(t, &calls, &last).URL, &clock).siteHandler()
+	if rec := get(t, h, "/api/github", nil); rec.Code != 503 {
+		t.Fatalf("without the token file: %d %s", rec.Code, rec.Body)
+	}
+	if calls.Load() != 0 {
+		t.Errorf("GitHub asked %d times before the token file existed", calls.Load())
+	}
+	if err := os.WriteFile(path, []byte("gh-token-1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if rec := get(t, h, "/api/github", nil); rec.Code != 200 {
+		t.Errorf("once the token file exists, without moving the clock: %d %s", rec.Code, rec.Body)
 	}
 }
 

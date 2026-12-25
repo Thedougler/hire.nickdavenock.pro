@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"regexp"
 	"slices"
 	"sort"
@@ -122,11 +123,12 @@ type githubFacts struct {
 var ownOwners = map[string]bool{"Thedougler": true, "hobvtt": true}
 
 type githubCache struct {
-	url    string
-	token  string
-	ttl    time.Duration
-	client *http.Client
-	now    func() time.Time
+	url       string
+	token     string
+	tokenFile string // read in place of token, when set
+	ttl       time.Duration
+	client    *http.Client
+	now       func() time.Time
 
 	mu      sync.Mutex
 	at      time.Time
@@ -134,24 +136,39 @@ type githubCache struct {
 	pending chan struct{}
 }
 
-func newGitHub(token string, ttl time.Duration) *githubCache {
+func newGitHub(token, tokenFile string, ttl time.Duration) *githubCache {
 	return &githubCache{
-		url:    "https://api.github.com/graphql",
-		token:  token,
-		ttl:    ttl,
-		client: &http.Client{Timeout: 8 * time.Second},
-		now:    time.Now,
+		url:       "https://api.github.com/graphql",
+		token:     token,
+		tokenFile: tokenFile,
+		ttl:       ttl,
+		client:    &http.Client{Timeout: 8 * time.Second},
+		now:       time.Now,
 	}
 }
 
 var errGitHubDisabled = errors.New("github facts disabled")
 
+// currentToken is the token to ask GitHub with now. Production's expires after an hour and is replaced in its file
+// (homelab-ops, docs/services/portfolio.md), so the file is read each time rather than once at start.
+func (g *githubCache) currentToken() (string, error) {
+	token := g.token
+	if g.tokenFile != "" {
+		b, err := os.ReadFile(g.tokenFile)
+		if err != nil {
+			return "", fmt.Errorf("github token: %w", err)
+		}
+		token = strings.TrimSpace(string(b))
+	}
+	if token == "" {
+		return "", errGitHubDisabled
+	}
+	return token, nil
+}
+
 // get returns the cached facts, refreshing them when older than the TTL; one refresh runs at a time, and a failed
 // refresh keeps the last answer.
 func (g *githubCache) get(ctx context.Context) (*githubFacts, error) {
-	if g.token == "" {
-		return nil, errGitHubDisabled
-	}
 	g.mu.Lock()
 	if g.facts != nil && g.now().Sub(g.at) < g.ttl {
 		facts := g.facts
@@ -260,13 +277,17 @@ type graphqlResponse struct {
 }
 
 func (g *githubCache) fetch(ctx context.Context) (*githubFacts, error) {
+	token, err := g.currentToken()
+	if err != nil {
+		return nil, err
+	}
 	body, _ := json.Marshal(map[string]string{"query": githubQuery})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, g.url, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "bearer "+g.token)
+	req.Header.Set("Authorization", "bearer "+token)
 	res, err := g.client.Do(req)
 	if err != nil {
 		return nil, err

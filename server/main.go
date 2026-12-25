@@ -34,6 +34,7 @@ type config struct {
 	flagsURL          string
 	llmURL            string
 	githubToken       string
+	githubTokenFile   string
 	context7Key       string
 	podName, nodeName string
 }
@@ -49,6 +50,7 @@ func main() {
 	flag.StringVar(&cfg.llmURL, "llm", os.Getenv("LLM_URL"), "OpenAI-compatible base URL of the cluster's language model; empty means none")
 	// The secrets default to empty, not their variables, so -help never prints them.
 	flag.StringVar(&cfg.githubToken, "github", "", "GitHub token for the repositories and contribution figures (default $GITHUB_TOKEN); empty disables /api/github")
+	flag.StringVar(&cfg.githubTokenFile, "github-file", os.Getenv("GITHUB_TOKEN_FILE"), "file holding the GitHub token, read again at every refresh so that it can be replaced while the server runs; takes the place of -github")
 	flag.StringVar(&cfg.context7Key, "context7", "", "Context7 API key for documentation in the cluster model's answers (default $CONTEXT7_API_KEY); empty means none")
 	flag.Parse()
 	cfg.githubToken = cmp.Or(cfg.githubToken, os.Getenv("GITHUB_TOKEN"))

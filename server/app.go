@@ -49,7 +49,7 @@ func newApp(cfg config, site fs.FS, logger *slog.Logger) (*app, error) {
 		rum:     newRUM(m),
 		flags:   newFeatureFlags(cfg.flagsURL, 15*time.Second),
 		llm:     newClusterLLM(cfg.llmURL, site),
-		github:  newGitHub(cfg.githubToken, time.Hour),
+		github:  newGitHub(cfg.githubToken, cfg.githubTokenFile, time.Hour),
 		docs:    newDocSearch(cfg.context7Key),
 	}, nil
 }
