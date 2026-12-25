@@ -7,12 +7,12 @@ import { GITHUB, open } from "./fixtures";
 test.describe("with JavaScript disabled", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("#work follows the hero and holds three case studies, each with its result, proof links and how it was done", async ({
+  test("#work follows the hero and holds four case studies, each with its result, proof links and how it was done", async ({
     page,
   }) => {
     await open(page);
     await expect(page.locator("main > section").nth(1)).toHaveId("work");
-    await expect(page.locator("#work article")).toHaveCount(3);
+    await expect(page.locator("#work article")).toHaveCount(4);
 
     const lab = page.locator("#work article").nth(0);
     for (const href of [
@@ -24,14 +24,17 @@ test.describe("with JavaScript disabled", () => {
     }
     await expect(lab).toContainText(/propos/i);
 
-    const delivery = page.locator("#work article").nth(1);
+    const factory = page.locator("#work article").nth(1);
+    await expect(factory.locator('a[href="https://github.com/Thedougler/skills/commit/2745115"]')).toBeVisible();
+
+    const delivery = page.locator("#work article").nth(2);
     await expect(
       delivery.locator('a[href="https://github.com/Thedougler/.github/blob/main/.github/workflows/project-ci.yml"]'),
     ).toBeVisible();
     await expect(delivery).toContainText(/\b21\b/);
     await expect(delivery).toContainText(/GitHub Pro/);
 
-    const site = page.locator("#work article").nth(2);
+    const site = page.locator("#work article").nth(3);
     await expect(
       site
         .locator(
@@ -40,7 +43,7 @@ test.describe("with JavaScript disabled", () => {
         .first(),
     ).toBeVisible();
 
-    for (const article of [lab, delivery, site]) {
+    for (const article of [lab, factory, delivery, site]) {
       await expect(article.locator(".result")).toBeVisible();
       await expect(article.locator("dl")).toBeHidden();
       await article.locator("summary").click();
@@ -84,10 +87,10 @@ test("with nothing pinned and no pull requests in the feed, the case studies sta
     answered = true;
   });
   await expect.poll(() => answered).toBe(true);
-  await expect(page.locator("#work article")).toHaveCount(3);
+  await expect(page.locator("#work article")).toHaveCount(4);
   await expect(page.locator("[data-projects]")).toBeHidden();
   const links = page.locator("#work :is(a, summary)");
-  await expect(links).toHaveCount(11);
+  await expect(links).toHaveCount(14);
   await links.first().focus();
   for (const link of await links.all()) {
     await expect(link).toBeFocused();
@@ -99,8 +102,8 @@ test("with JavaScript on and /api/github down, the case studies still show and n
   page,
 }) => {
   await open(page, "/", (r) => r.fulfill({ status: 503, json: { error: "unavailable" } }));
-  await expect(page.locator("#work article")).toHaveCount(3);
-  for (let i = 0; i < 3; i++) {
+  await expect(page.locator("#work article")).toHaveCount(4);
+  for (let i = 0; i < 4; i++) {
     await expect(page.locator("#work article").nth(i)).toBeVisible();
   }
   const fairwinds = page

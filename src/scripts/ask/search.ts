@@ -387,7 +387,7 @@ export function pagePassages(): Passage[] {
     { id: "page-skills", topic: "Skills", text: `${skills.map((s) => `${s.name}: ${s.tools}`).join(". ")}.` },
     ...about.traits.map((t, i) => ({ id: `page-trait-${i}`, topic: t.title.replace(/\.$/, ""), text: t.body })),
     { id: "page-ai", topic: "How I use AI", text: ai.lede },
-    ...[...ai.split, ...ai.limits].map((a, i) => ({
+    ...[...ai.split, ...ai.limits, ai.offer].map((a, i) => ({
       id: `page-ai-${i}`,
       topic: a.title.replace(/\.$/, ""),
       text: a.body,

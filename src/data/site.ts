@@ -49,8 +49,8 @@ export const about = {
       body: "When a maintainer preferred another fix, I chose their approach over mine and wrote up the change, repository by repository.",
     },
     {
-      title: "I make do.",
-      body: "GitHub's free plan has no required checks on private repositories, so I built the merge gate all my active repositories go through.",
+      title: "I try new things early, behind a switch.",
+      body: "Each AI stage that changes code starts switched off. I turn it on one project at a time, once it has proved itself.",
     },
     {
       title: "I automate in proportion.",
@@ -92,7 +92,7 @@ export const capabilities = [
 // before another run writes the code (check-tests.sh); two fixes for one cause, then the work waits; a run takes one
 // issue, with its context gathered by a script; the agent has no GitHub credential; a one-way door is a draft for Nick.
 export const ai = {
-  lede: "A chatbot will usually tell you your idea is a good one, so I decide first what a model may do and how its work gets checked.",
+  lede: "Nobody has the rulebook for AI at work yet, so I'm writing mine: what a model may do, and how its work gets checked.",
   split: [
     {
       title: "Code gets the jobs with one right answer",
@@ -125,6 +125,11 @@ export const ai = {
       body: "My unattended agents never hold a GitHub login. A script checks their work, then pushes it.",
     },
   ],
+  offer: {
+    title: "Thinking of automating something with AI?",
+    body: "A chatbot will usually tell you it's a good idea. Describe the job to me, and I'll tell you if AI is the wrong tool for it, and what I'd use instead.",
+    action: "Describe the job",
+  },
 };
 
 type Link = { text: string; url: string };
@@ -141,7 +146,7 @@ export type CaseStudy = {
   steps?: { title: string; body: string }[]; // what was found, answered and proposed, kept apart
 };
 
-// Three projects, sysadmin work first. Every link is public. The copy never says whether a pull request is open or
+// Four projects, sysadmin work first. Every link is public. The copy never says whether a pull request is open or
 // merged: /api/github does (Projects.astro). A pull request linked here or in `contributions` also needs its lookup in
 // server/github.go. Sources: the pull request's own thread; homelab-ops' ADR 0013, docs/services/factory.md and
 // docs/services/node-remediation.md; this repository.
@@ -186,6 +191,29 @@ export const caseStudies: CaseStudy[] = [
         body: "Record the boot ID when the reset is ordered, compare it before resetting again, and keep today's behaviour where there is none.",
       },
     ],
+  },
+  {
+    id: "factory",
+    title: "I built a software factory that turns a ticket into a tested change",
+    result:
+      "AI agents write the tests, the code and the review. Scripts decide what ships. It wrote parts of this page, and the ticket I proved it on used about 70 cents of model time.",
+    links: [
+      { text: "The fix it delivered", url: "https://github.com/Thedougler/skills/commit/2745115" },
+      {
+        text: "How its agents write tests",
+        url: "https://github.com/Thedougler/skills/tree/main/skills/red-phase",
+      },
+    ],
+    problem:
+      "I run more than a dozen projects alone. Every change still needs tests, a review and a safe way to production.",
+    constraint:
+      "An agent can be wrong and sound sure, so none may hold my GitHub login or have the last word on its own work.",
+    decision:
+      "Each stage goes to the smallest model that does it reliably. Anything with fixed rules is a script, and costs nothing to run again.",
+    tradeOff:
+      "GitHub maintains a ready-made version, but its documentation didn't confirm that it works with my own runners. Mine does, and keeping it running is my job.",
+    verification:
+      "The fix it delivered is public, tests included. The factory's scripts have tests of their own, and an alert tells me when its runs keep failing.",
   },
   {
     id: "merge-gate",

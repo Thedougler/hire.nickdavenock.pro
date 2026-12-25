@@ -163,7 +163,7 @@ var contactPage = template.Must(template.New("contact").Parse(`<!doctype html>
     <main id="main">
       <section aria-labelledby="contact-title">
         <div class="wrap">
-          <h1 id="contact-title" style="font-size: var(--step-3); letter-spacing: -0.03em; margin-bottom: var(--space-l)">Tell me about the role</h1>
+          <h1 id="contact-title" style="font-size: var(--step-3); letter-spacing: -0.03em; margin-bottom: var(--space-l)">Tell me about the role, or the problem</h1>
           <form class="form" method="post" action="/api/contact" novalidate>
             <p class="full status" role="alert" data-kind="error" tabindex="-1" autofocus>{{.Problem}}</p>
             <div class="field">

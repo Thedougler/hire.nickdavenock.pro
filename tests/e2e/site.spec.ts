@@ -193,7 +193,7 @@ test("a delayed feed moves nothing in the curated work section, and the featured
     await r.fulfill({ json: GITHUB });
   });
   const articles = page.locator("#work article");
-  await expect(articles).toHaveCount(3);
+  await expect(articles).toHaveCount(4);
   const measure = () =>
     page.evaluate(() => {
       const top = document.querySelector("#work")!.getBoundingClientRect().top;

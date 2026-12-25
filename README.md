@@ -9,7 +9,7 @@ served from his homelab's Kubernetes cluster.
   - The hero says who Nick is, the role he wants, where and when he can work, and one result. Beside it are three live
     figures and how long his servers took to answer. The homelab section draws the path the visit took
     (`/api/trace`), from the Cloudflare data centre to the pod. It's an accessible tab list that lights up hop by hop.
-  - The projects section has three case studies and two smaller contributions, written in `src/data/site.ts` and readable
+  - The projects section has four case studies and two smaller contributions, written in `src/data/site.ts` and readable
     without JavaScript. GitHub (`/api/github`) adds each featured pull request's state, the pinned repositories and other
     recent pull requests.
   - The live figures (`/api/live`) are the average share of service checks that passed over 7 days, machines up, merged

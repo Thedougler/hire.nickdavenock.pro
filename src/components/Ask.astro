@@ -23,6 +23,12 @@ import Sources from "./Sources.astro";
       {ai.limits.map((l) => <p><strong>{l.title}</strong> {l.body}</p>)}
     </div>
 
+    <div class="offer" data-reveal>
+      <h3>{ai.offer.title}</h3>
+      <p>{ai.offer.body}</p>
+      <a class="button" href="#contact">{ai.offer.action}</a>
+    </div>
+
     <h3>Ask this page</h3>
 
     <div class="ask" data-ask data-reveal-children>
@@ -168,6 +174,25 @@ import Sources from "./Sources.astro";
   .limits strong {
     color: var(--ink);
     font-weight: 600;
+  }
+  /* An invitation, set apart by the Raise fill. */
+  .offer {
+    margin-top: var(--space-l);
+    padding: var(--space-m);
+    border-radius: 14px;
+    background: var(--raise);
+  }
+  .offer h3 {
+    margin: 0;
+    font-size: var(--step-2);
+    letter-spacing: -0.02em;
+  }
+  .offer p {
+    margin: var(--space-xs) 0 var(--space-m);
+    max-width: 62ch;
+  }
+  .offer .button {
+    border-color: var(--field); /* the Line is too faint on Raise */
   }
   @media (min-width: 52rem) {
     .split > div,
