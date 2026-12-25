@@ -1,5 +1,6 @@
-/* Tokens. The page is monochrome; colour only ever means the cluster is talking, borrowed from a switch port's
-   LEDs: green is a link that's up, amber is traffic in flight. Light by default, dark when the visitor's system is. */
+/* Tokens (DESIGN.md says how to use them). The page is monochrome; green and amber only ever mean live activity, on the
+   cluster or in the visitor's browser, borrowed from a switch port's LEDs: green is a link that's up, amber is work in
+   progress. Red is an error. Light by default, dark when the visitor's system is. */
 :root {
   color-scheme: light dark;
   --bg: #fcfcfd;
