@@ -11,7 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource-variable/mona-sans": "^5.3.1",
+    "@fontsource-variable/mona-sans": "^6.0.0",
     "@huggingface/transformers": "^4.3.2",
     "astro": "^7.5.2",
     "web-vitals": "^6.2.3"
