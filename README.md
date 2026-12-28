@@ -44,26 +44,28 @@ mise run og-image     # redraw public/og.png, a shared link's preview, after cha
 
 ## Test
 
-Each check is a `ci:<name>` task in `mise.toml` that lists the files it reads. CI (`.github/workflows/ci.yml`) runs only
-the checks a change touches:
+Each check is a `ci:<name>` task in `mise.toml`, and CI (`.forgejo/workflows/ci.yml`) runs all of them. The browser tests
+have a workflow of their own, `e2e.yml`, which runs when a change can affect them and keeps the report of a failed run for
+2 days:
 
 ```sh
 mise run fmt          # fix the formatting, which ci:format checks
-mise run ci           # every check
+mise run ci           # every check but the browser tests
 mise run test         # Vitest and go test -race
 mise run e2e          # Playwright at phone and desktop sizes: behaviour, axe accessibility, visual regression
 mise run lighthouse   # Lighthouse budgets (lighthouserc.cjs), by hand only
 ```
 
-To refresh the visual baselines after an intended change, run the `ci` workflow by hand with **update-snapshots**
-ticked. It renders them on the CI runner and pushes them to the branch `update-visual-baselines` for review.
+To refresh the visual baselines after an intended change, run the `baselines` workflow by hand. It renders them on the CI
+runner and pushes them to the branch `update-visual-baselines` for review.
 
 ## Deploy
 
-`.github/workflows/image.yml` calls homelab-ops' shared `app-image.yml`. It builds the Dockerfile on the cluster's
-BuildKit, and the build runs the unit tests and the binary's smoke test (`-smoke`) before anything is pushed. A push to
-`main` publishes a release tag. Flux image automation in homelab-ops then pins its digest and rolls it out. Each open pull
-request also gets a preview on the LAN and tailnet.
+A push to `main` starts the workflow `portfolio.yml` of
+[`Thedougler/image-builds`](https://git.nickdavenock.pro/Thedougler/image-builds). It builds the Dockerfile on the cluster's
+BuildKit, and the build runs the unit tests and the binary's smoke test (`-smoke`) before anything is pushed. Then it
+publishes a release tag. Flux image automation in homelab-ops pins its digest and rolls it out. Each open pull request that
+changes the image also gets a preview on the LAN and tailnet, which the same workflow builds.
 
 The image is `gcr.io/distroless/static-debian13:nonroot` plus the binary. The base brings the CA certificates that the
 server's HTTPS calls to GitHub and Context7 need, and Renovate updates its digest.

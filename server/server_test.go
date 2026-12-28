@@ -198,11 +198,11 @@ func TestUnknownAPIIsJSON404(t *testing.T) {
 
 func TestClientIP(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
-	r.RemoteAddr = "***REMOVED***:4567"
-	if got := clientIP(r); got != "***REMOVED***" {
+	r.RemoteAddr = "192.0.2.3:4567"
+	if got := clientIP(r); got != "192.0.2.3" {
 		t.Errorf("peer: %s", got)
 	}
-	r.Header.Set("X-Forwarded-For", "203.0.113.9, ***REMOVED***")
+	r.Header.Set("X-Forwarded-For", "203.0.113.9, 192.0.2.1")
 	if got := clientIP(r); got != "203.0.113.9" {
 		t.Errorf("xff: %s", got)
 	}

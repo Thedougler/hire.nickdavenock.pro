@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# hire.nickdavenock.pro. Built by homelab-ops' shared image workflow (.github/workflows/image.yml): the `smoke` stage
-# is built first and nothing is pushed unless it passes; the pushed image is `final`.
+# hire.nickdavenock.pro. Thedougler/image-builds on Forgejo builds it (docs/services/image-automation.md in homelab-ops): the
+# `smoke` stage is built first and nothing is pushed unless it passes; the pushed image is `final`.
 #
 #   build  runs the project's own `test` and `build` tasks, with the Node and Go that mise.toml pins: the site,
 #          precompressed, embedded in the server.

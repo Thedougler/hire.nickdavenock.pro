@@ -3,7 +3,7 @@
 // Every budget is on what the code determines, not on how much CPU this runner got. The performance score, Total
 // Blocking Time and Largest Contentful Paint are main-thread wall-clock times, simulated from the tasks Chrome
 // observed, so they follow the runner node's load: the same commit's lighthouse job passed on one node and failed on
-// another (TBT 306 ms against 150, CI runs 50893973839 and 50895463319), and on k3s-***REMOVED*** 38 of 51 runs failed
+// another (TBT 306 ms against 150, CI runs 50893973839 and 50895463319), and on a cluster node 38 of 51 runs failed
 // against 1 of 45 elsewhere. What the initial page load makes the main thread do is the script it loads, so the
 // script and the bytes it costs are budgeted instead.
 module.exports = {
