@@ -4,11 +4,11 @@ import AxeBuilder from "@axe-core/playwright";
 import { person } from "../../src/data/site";
 import { ask, GITHUB, open, settledModel, turnOnModel } from "./fixtures";
 
-// Waits for the page to come to rest: the trace lit up and every finite, time-driven animation and transition ended.
-// The hero's trace sentence fades in after it arrives, and axe reads half-faded text as low contrast. The header's
-// scroll-driven edge never finishes, so only animations on the document's clock count.
+// Waits for the page to come to rest: the hero's live figure arrived and every finite, time-driven animation and
+// transition ended. The figure fades in, and axe reads half-faded text as low contrast. The header's scroll-driven edge
+// never finishes, so only animations on the document's clock count.
 async function settled(page: Page) {
-  await expect(page.locator("[data-trace]")).toHaveAttribute("data-state", "live");
+  await expect(page.locator("[data-now]")).toHaveAttribute("data-state", "live");
   await page.evaluate(() =>
     Promise.allSettled(
       document
@@ -19,10 +19,10 @@ async function settled(page: Page) {
   );
 }
 
-// Waits until everything that arrives after the first paint has, for a page opened with `open`'s own feeds: what the two
-// feeds fill in, the fonts, then `settled`.
+// Waits until everything that arrives after the first paint has, for a page opened with `open`'s own feeds: what the
+// trace and the two feeds fill in, the fonts, then `settled`.
 async function loaded(page: Page) {
-  await expect(page.locator("[data-headline]")).toBeVisible();
+  await expect(page.locator("[data-route]")).toHaveAttribute("data-via", /./);
   await expect(page.locator('[data-stats] [data-stat="commits"]')).toBeAttached();
   await expect(page.locator('#work li:has(a[href$="pull/134"])')).toContainText(/\bopen\b/i);
   await expect(page.locator("[data-projects] h3")).toHaveCount(2);
@@ -85,11 +85,21 @@ test("nothing overflows sideways", async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("the hero says how long my servers took, and the route names the pod that answered", async ({ page }) => {
+test("on a phone the first screen holds the summary and both calls to action", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
-  const hero = page.locator("[data-trace]");
-  await expect(hero).toHaveAttribute("data-state", "live");
-  await expect(hero).toContainText(/They just answered you in \d+ ms\./);
+  const hero = page.locator("#top");
+  await expect(hero.locator(".summary")).toBeInViewport({ ratio: 1 });
+  const role = hero.getByRole("link", { name: "Tell me about the role" });
+  await expect(role).toBeInViewport({ ratio: 1 });
+  await expect(role).toHaveAttribute("href", "#contact");
+  const work = hero.getByRole("link", { name: "See my work" });
+  await expect(work).toBeInViewport({ ratio: 1 });
+  await expect(work).toHaveAttribute("href", "#work");
+});
+
+test("the route names the pod that answered", async ({ page }) => {
+  await open(page);
   const route = page.locator("[data-route]");
   await expect(route, "the route waits until it is on screen").not.toHaveAttribute("data-state", "live");
   await route.scrollIntoViewIfNeeded();
@@ -130,8 +140,6 @@ test("without a trace the route says it is a generic example, not this visit's p
   const traced = page.waitForResponse("**/api/trace");
   await open(page);
   await traced;
-  await expect(page.locator("[data-trace]")).toContainText("This page comes from servers in my home.");
-  await expect(page.locator("[data-trace] [data-arrived]")).toBeHidden();
   const route = page.locator("[data-route]");
   await route.scrollIntoViewIfNeeded();
   const values = route.locator("[data-value]");
@@ -141,17 +149,13 @@ test("without a trace the route says it is a generic example, not this visit's p
   await expect(page.locator("#hop-panel-edge")).not.toContainText("Your browser reached");
 });
 
-test("the hero shows the headline figures, and my lab the others with the year's output on GitHub", async ({
-  page,
-}) => {
+test("the hero shows one live figure, and my lab the others with the year's output on GitHub", async ({ page }) => {
   await open(page);
-  const headline = page.locator("[data-headline]");
-  await expect(headline).toBeVisible();
-  await expect(headline.locator("dd")).toHaveText(["99.94%", "4/4", "2,213"]);
+  await expect(page.locator("#top dd")).toHaveText(["99.94%"]);
+  await expect(page.locator("#top dd")).toBeVisible();
   const stats = page.locator("[data-stats]");
   await expect(stats).toBeVisible();
   await expect(stats.locator('[data-stat="response"] dd')).toHaveText("38 ms");
-  await expect(stats.locator('[data-stat="uptime"]')).toHaveCount(0);
   await expect(stats.locator('[data-stat="commits"] dd')).toHaveText("17,572");
 });
 
@@ -215,14 +219,22 @@ test("a delayed feed moves nothing in the curated work section, and the featured
   await expect(page.locator('[data-projects] a[href$="pull/134"]')).toHaveCount(0);
 });
 
-test("the live figures stay hidden when the cluster can't be reached", async ({ page }) => {
-  await page.route("**/api/live", (r) =>
-    r.fulfill({ status: 503, json: { message: "Live figures are unavailable." } }),
-  );
+test("the live figures stay hidden when the cluster can't be reached, and nothing moves", async ({ page }) => {
+  let release!: () => void;
+  const answer = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/live", async (r) => {
+    await answer;
+    await r.fulfill({ status: 503, json: { message: "Live figures are unavailable." } });
+  });
+  const answered = page.waitForResponse("**/api/live");
   await page.goto("/");
-  await expect(page.locator("[data-trace]")).toHaveAttribute("data-state", "live");
-  await expect(page.locator("[data-headline]")).toBeHidden();
+  const work = page.locator("#work");
+  const before = await work.boundingBox();
+  release();
+  await (await answered).finished();
+  await expect(page.locator("#top dd")).toBeHidden();
   await expect(page.locator("[data-stats]")).toBeHidden();
+  expect(await work.boundingBox()).toEqual(before);
 });
 
 test("with GitHub unavailable, my lab's figures don't name it as their source", async ({ page }) => {
@@ -514,9 +526,7 @@ test("the contact form validates and sends", async ({ page }) => {
   await form.getByLabel("Your email").fill("ada@example.com");
   await form.getByLabel("Message").fill("We have a platform engineering role you'd be great for.");
   await form.getByRole("button", { name: "Send message" }).click();
-  await expect(form.getByRole("status")).toHaveText(
-    "Message sent. It was accepted for delivery to me, and I'll reply to the address you gave.",
-  );
+  await expect(form.getByRole("status")).toHaveText("Thanks, your message is on its way. I'll reply by email.");
 });
 
 test("a failed send keeps the message, keeps focus and can be retried", async ({ page }) => {
@@ -542,9 +552,7 @@ test("a failed send keeps the message, keeps focus and can be retried", async ({
   expect(page.url()).not.toContain("ada@example.com");
   await form.getByLabel("Message").fill("We have a platform engineering role you'd be great for.");
   await submit.click();
-  await expect(status).toHaveText(
-    "Message sent. It was accepted for delivery to me, and I'll reply to the address you gave.",
-  );
+  await expect(status).toHaveText("Thanks, your message is on its way. I'll reply by email.");
 });
 
 test("without JavaScript a failed send shows the filled-in form and can be retried", async ({ browser }) => {
@@ -568,11 +576,7 @@ test("without JavaScript a failed send shows the filled-in form and can be retri
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page).toHaveURL(/\/sent\/?$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Message sent.");
-    await expect(
-      page.getByText(
-        "It was accepted for delivery to me. I'll reply to the address you gave, but I can't promise a reply time.",
-      ),
-    ).toBeVisible();
+    await expect(page.getByText("Thanks, your message is on its way. I'll reply by email.")).toBeVisible();
   } finally {
     await context.close();
   }
@@ -673,7 +677,6 @@ test.describe("visual", () => {
       caret: "hide",
       scale: "css",
       mask: [
-        page.locator("[data-trace]"),
         page.locator("[data-route] [data-value]"),
         page.locator("[data-timing]"),
         page.locator("[data-commit]"),

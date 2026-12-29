@@ -1,10 +1,9 @@
 ---
 import { person } from "../data/site";
-import { HEADLINE } from "../scripts/live";
 ---
 
-<!-- The top of a résumé on a navy band: name, role, what a recruiter filters by, one result, and how to reach me. Beside
-     it, what the lab says right now. -->
+<!-- The top of a résumé on a navy band: name, role, what a recruiter filters by, what I do for an employer, and how to
+     reach me. Beside it, one live figure from the lab. -->
 <section class="hero band" id="top" aria-labelledby="hero-title">
   <div class="wrap">
     <div class="who">
@@ -15,33 +14,23 @@ import { HEADLINE } from "../scripts/live";
         <li>{person.arrangements}</li>
         <li>{person.availability}</li>
       </ul>
-      <p class="summary">
-        I keep servers running, releases safe and alerts quiet. I traced a server's needless reboots to
-        <a href="#case-double-reboot">a bug in an open-source tool</a>, and its maintainer confirmed it. I also built
-        <a href="#case-factory">a software factory</a>, where AI agents turn tickets into tested changes.
-      </p>
+      <p class="summary">{person.summary.join(" ")}</p>
       <div class="actions">
         <a class="button primary" href="#contact">Tell me about the role</a>
-        <a class="button" href={person.github}>GitHub</a>
+        <a class="button" href="#work">See my work</a>
       </div>
     </div>
 
-    <!-- Both parts keep their place from the start: the line grows by one sentence, and the figures stay invisible until
-         they arrive. A figure that doesn't arrive leaves, and with none the space reads as the band's own padding. -->
-    <div class="now">
-      <p class="served" data-trace>
-        <span class="led" aria-hidden="true"></span>
-        <span>
-          This page comes from servers in my home.
-          <span data-arrived hidden>They just answered you in <strong data-value="rtt"></strong>.</span>
-        </span>
-      </p>
-      <dl class="figures" data-headline>
-        {HEADLINE.map((h) => <div data-stat={h.id}>
-          <dt>{h.label}</dt>
-          <dd>&nbsp;</dd>
-        </div>)}
+    <!-- The figure keeps its place from the start and stays invisible until it arrives. The light goes green with it. -->
+    <div class="now" data-now>
+      <dl class="figure">
+        <dt>automatic health checks passed in the last 7 days</dt>
+        <dd data-health>&nbsp;</dd>
       </dl>
+      <p class="served">
+        <span class="led" aria-hidden="true"></span>
+        <span>This page comes from servers in my home.</span>
+      </p>
     </div>
   </div>
 </section>
@@ -90,107 +79,66 @@ import { HEADLINE } from "../scripts/live";
     margin-top: var(--space-m);
   }
 
+  /* The figure reads first visually but the label first in the DOM. */
+  .figure {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0.3rem;
+    margin: 0;
+    visibility: hidden;
+  }
+  .now[data-state="live"] .figure {
+    visibility: visible;
+    animation: fade 300ms var(--ease-out);
+  }
+  .figure dt {
+    color: var(--muted);
+    max-width: 26ch;
+    line-height: 1.35;
+  }
+  .figure dd {
+    margin: 0;
+    font-size: var(--step-3);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1;
+  }
+
   .served {
     --led: 0.625rem;
     display: grid;
     grid-template-columns: var(--led) 1fr;
     column-gap: 0.75rem;
-    min-height: 2lh;
+    margin-top: var(--space-m);
     color: var(--muted);
     font-size: var(--step--1);
   }
   .served .led {
     margin-top: calc((1lh - var(--led)) / 2);
   }
-  .served strong {
-    color: var(--ink);
-    font-weight: 600;
-  }
-  .served[data-state="live"] .led {
+  .now[data-state="live"] .led {
     animation: link 520ms var(--ease-out) 120ms both;
   }
-  .served[data-state="live"] [data-arrived] {
-    animation: fade 300ms var(--ease-out);
-  }
 
-  .figures {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-s);
-    margin: var(--space-m) 0 0;
-    visibility: hidden;
-  }
-  .figures[data-shown] {
-    visibility: visible;
-    animation: fade 300ms var(--ease-out);
-  }
-  /* The figure reads first visually but the label first in the DOM. */
-  .figures div {
-    display: flex;
-    flex-direction: column-reverse;
-    justify-content: flex-end;
-    gap: 0.3rem;
-  }
-  .figures dt {
-    color: var(--muted);
-    font-size: var(--step--1);
-    line-height: 1.35;
-  }
-  .figures dd {
-    margin: 0;
-    font-size: var(--step-2);
-    font-weight: 600;
-    letter-spacing: -0.03em;
-    line-height: 1.1;
-  }
-
-  /* Beside the name, the figures read as a résumé's side column. */
+  /* Beside the name, the figure reads as a résumé's side column. */
   @media (min-width: 60rem) {
     .wrap {
       grid-template-columns: minmax(0, 1fr) 17rem;
       align-items: end;
       column-gap: var(--space-xl);
     }
-    .served {
-      min-height: 3lh;
-    }
-    .figures {
-      grid-template-columns: 1fr;
-      gap: 0;
-    }
-    .figures div {
-      border-top: 1px solid var(--line);
-      padding-block: var(--space-s);
-    }
-    .figures div:last-child {
-      padding-bottom: 0;
-    }
-    .figures dd {
-      font-size: var(--step-3);
-      line-height: 1;
-    }
   }
 </style>
 
 <script>
-  import { fetchLive, stats } from "../scripts/live";
-  import { initServed } from "../scripts/trace";
+  import { fetchLive, healthChecks } from "../scripts/live";
 
-  const root = document.querySelector<HTMLElement>("[data-trace]");
-  if (root) void initServed(root);
-
-  const figures = document.querySelector<HTMLElement>("[data-headline]");
-  if (figures)
+  const now = document.querySelector<HTMLElement>("[data-now]");
+  if (now)
     void fetchLive().then((live) => {
-      const shown = new Map((live ? stats(live) : []).map((s) => [s.id, s.value]));
-      const items = [...figures.querySelectorAll<HTMLElement>("[data-stat]")];
-      if (!items.some((item) => shown.has(item.dataset.stat!))) return;
-      for (const item of items) {
-        const value = shown.get(item.dataset.stat!);
-        // Keeps its place, so the figures around it don't move.
-        if (value === undefined) item.style.visibility = "hidden";
-        else item.querySelector("dd")!.textContent = value;
-      }
-      figures.setAttribute("data-shown", "");
+      const share = live && healthChecks(live);
+      if (!share) return;
+      now.querySelector("[data-health]")!.textContent = share;
+      now.dataset.state = "live";
     });
 </script>

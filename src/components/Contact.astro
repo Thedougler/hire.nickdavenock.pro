@@ -6,7 +6,8 @@ import { person } from "../data/site";
   <div class="wrap contact">
     <h2 id="contact-title">Tell me about the role, or the problem</h2>
     <p class="lede">
-      I'm on {person.place}, and available {person.availability[0].toLowerCase() + person.availability.slice(1)}.
+      I'm on {person.place}: {person.clock}. I'm available
+      {person.availability[0].toLowerCase() + person.availability.slice(1)}.
     </p>
 
     <form class="form" method="post" action="/api/contact" data-contact data-reveal novalidate>

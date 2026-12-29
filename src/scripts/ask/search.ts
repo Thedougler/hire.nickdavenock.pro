@@ -220,7 +220,7 @@ function fact(
 export function profilePassages(): Passage[] {
   return [
     fact("me-role", `${person.role}. ${person.alsoWelcome}.`),
-    fact("me-place", `${person.place}. ${person.arrangements}.`),
+    fact("me-place", `${person.place}: ${person.clock}. ${person.arrangements}.`),
     fact("me-availability", `${person.availability}.`),
     ...caseStudies.map((c) => ({
       id: `result-${c.id}`,

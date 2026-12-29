@@ -6,14 +6,14 @@ served from his homelab's Kubernetes cluster.
 ## What's in it
 
 - **Site** (`src/`): a static, mobile-first Astro site. Each interactive section loads its own small script.
-  - The hero says who Nick is, the role he wants, where and when he can work, and one result. Beside it are three live
-    figures and how long his servers took to answer. The homelab section draws the path the visit took
-    (`/api/trace`), from the Cloudflare data centre to the pod. It's an accessible tab list that lights up hop by hop.
+  - The hero says who Nick is, the role he wants, where and when he can work, and what he does for an employer. Beside it
+    is one live figure. The homelab section draws the path the visit took (`/api/trace`), from the Cloudflare data centre
+    to the pod. It's an accessible tab list that lights up hop by hop.
   - The projects section has four case studies and two smaller contributions, written in `src/data/site.ts` and readable
     without JavaScript. GitHub (`/api/github`) adds each featured pull request's state, the pinned repositories and other
     recent pull requests.
-  - The live figures (`/api/live`) are the average share of service checks that passed over 7 days, machines up, merged
-    pull requests, response time, deploys and CI jobs. The first three are in the hero.
+  - The live figures (`/api/live`) are the average share of health checks that passed over 7 days, in the hero, and
+    response time, deploys and CI jobs, in the homelab section.
   - The section "I put AI to work, and I know when not to" quotes the cluster's live public figures (`/api/live`) and Nick's GitHub
     (`/api/github`) word for word. Keyword search works at once. It also answers what a recruiter asks
     first, from `src/data/site.ts`. An embedding model (`Xenova/bge-small-en-v1.5`) adds semantic search, in the browser

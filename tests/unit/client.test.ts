@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
-import { hopValues, timing, fetchTrace, initServed, initRoute, type Trace } from "../../src/scripts/trace";
-import { stats } from "../../src/scripts/live";
+import { hopValues, timing, fetchTrace, initRoute } from "../../src/scripts/trace";
+import { healthChecks, stats } from "../../src/scripts/live";
 import { previewOn, fetchFlags } from "../../src/scripts/flags";
 import { parseEvents, askCluster } from "../../src/scripts/ask/cluster";
 import { initContact, validate } from "../../src/scripts/contact";
@@ -30,36 +30,6 @@ describe("trace", () => {
   });
 });
 
-describe("the hero's trace sentence", () => {
-  // The same slot as Hero.astro.
-  const served = () => {
-    document.body.innerHTML = `<p data-trace>From my home.<span data-arrived hidden> Answered in <strong data-value="rtt"></strong>.</span></p>`;
-    return document.querySelector<HTMLElement>("[data-trace]")!;
-  };
-  const trace = (over: Partial<Trace>): Trace => ({
-    pod: "portfolio-7d9f",
-    edge: "YVR",
-    nodes: 4,
-    serverMicros: 42,
-    roundTripMs: 83.6,
-    ...over,
-  });
-
-  it("adds the round trip once the trace is in", async () => {
-    const root = served();
-    await initServed(root, async () => trace({}));
-    expect(root.dataset.state).toBe("live");
-    expect(root.querySelector("[data-arrived]")!.hasAttribute("hidden")).toBe(false);
-    expect(root.textContent).toBe("From my home. Answered in 84 ms.");
-  });
-  it("says nothing of this visit when the trace can't be fetched", async () => {
-    const root = served();
-    await initServed(root, async () => null);
-    expect(root.dataset.state).toBeUndefined();
-    expect(root.querySelector("[data-arrived]")!.hasAttribute("hidden")).toBe(true);
-  });
-});
-
 describe("the request route", () => {
   it("lights up only once it is on screen", async () => {
     document.body.innerHTML = `<div data-route><button role="tab"></button><p role="tabpanel"></p><span data-value="pod"></span><p data-timing></p></div>`;
@@ -77,25 +47,20 @@ describe("the request route", () => {
 });
 
 describe("live stats", () => {
-  it("formats the headline figures in page order", () => {
-    const shown = stats({
-      pull_requests_merged: 2213,
-      uptime_7d_ratio: 0.999431,
-      machines_online: 4,
-      machines_expected: 4,
-      check_response_seconds: 0.0384,
-    });
+  it("formats my lab's figures in page order", () => {
+    const shown = stats({ ci_jobs_day: 1204, deploys_day: 9, check_response_seconds: 0.0384 });
     expect(shown.map((s) => [s.id, s.value])).toEqual([
-      ["uptime", "99.94%"],
-      ["machines", "4/4"],
       ["response", "38 ms"],
-      ["prs", "2,213"],
+      ["deploys", "9"],
+      ["ci", "1,204"],
     ]);
   });
   it("shows a perfect week as 100% and leaves out missing or broken figures", () => {
-    expect(stats({ uptime_7d_ratio: 1 })[0].value).toBe("100%");
+    expect(healthChecks({ uptime_7d_ratio: 0.999431 })).toBe("99.94%");
+    expect(healthChecks({ uptime_7d_ratio: 1 })).toBe("100%");
+    expect(healthChecks({})).toBeNull();
     expect(stats({})).toEqual([]);
-    expect(stats({ machines_online: 4, deploys_day: Number.NaN })).toEqual([]);
+    expect(stats({ deploys_day: Number.NaN })).toEqual([]);
   });
 });
 

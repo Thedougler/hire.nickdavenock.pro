@@ -11,10 +11,7 @@ import Contact from "../components/Contact.astro";
 import { person } from "../data/site";
 ---
 
-<Base
-  title={`${person.name}: ${person.role}`}
-  description={`${person.role}. ${person.place}. ${person.arrangements}. I keep servers running, releases safe and alerts quiet, and my own servers send you this page.`}
->
+<Base title={`${person.name}: ${person.role}`} description={`${person.role}, ${person.place}. ${person.summary[0]}`}>
   <Header />
   <main id="main">
     <Hero />

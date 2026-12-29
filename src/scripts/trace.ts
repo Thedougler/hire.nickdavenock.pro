@@ -1,7 +1,6 @@
-// The live request trace: what the server saw of this visit, as /api/trace reports it. Fetched once per page and
-// shown twice: the hero says how long the answer took (initServed), and the homelab's route shows it hop by hop as an
-// accessible tab list (initRoute; arrow keys move between hops), lighting up once the route scrolls into view. Without
-// a trace both keep the text they were built with, which claims nothing about this visit.
+// The live request trace: what the server saw of this visit, as /api/trace reports it. The homelab's route shows it hop
+// by hop as an accessible tab list (initRoute; arrow keys move between hops), lighting up once the route scrolls into
+// view. Without a trace it keeps the text it was built with, which claims nothing about this visit.
 export type Trace = {
   pod: string;
   edge: string | null; // Cloudflare data-centre code from the CF-Ray header, null off Cloudflare
@@ -22,13 +21,6 @@ export async function fetchTrace(fetchImpl: typeof fetch = fetch): Promise<Trace
   } catch {
     return null;
   }
-}
-
-let shared: Promise<Trace | null> | null = null;
-
-export function sharedTrace(): Promise<Trace | null> {
-  shared ??= fetchTrace();
-  return shared;
 }
 
 // What each hop shows once the trace arrives. A visit from the LAN skips Cloudflare entirely; one through Cloudflare
@@ -52,16 +44,6 @@ function fill(root: HTMLElement, values: Record<string, string>): void {
   }
 }
 
-// The hero's line: adds how long the servers took to answer to the sentence that is always there.
-export function initServed(root: HTMLElement, load: () => Promise<Trace | null> = sharedTrace): Promise<void> {
-  return load().then((t) => {
-    if (!t) return;
-    fill(root, { rtt: `${Math.round(t.roundTripMs)} ms` });
-    root.querySelector<HTMLElement>("[data-arrived]")!.hidden = false;
-    root.dataset.state = "live";
-  });
-}
-
 // Resolves once half of the element is on screen, so the route lights up where the visitor can see it.
 function onScreen(el: Element): Promise<void> {
   return new Promise((resolve) => {
@@ -79,7 +61,7 @@ function onScreen(el: Element): Promise<void> {
 
 export function initRoute(
   root: HTMLElement,
-  load: () => Promise<Trace | null> = sharedTrace,
+  load: () => Promise<Trace | null> = fetchTrace,
   seen: Promise<void> = onScreen(root),
 ): Promise<void> {
   const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="tab"]'));

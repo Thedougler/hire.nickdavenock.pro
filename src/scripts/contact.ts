@@ -82,7 +82,7 @@ export function initContact(form: HTMLFormElement): void {
       if (res.ok) {
         form.reset();
         started.value = String(Date.now());
-        say("Message sent. It was accepted for delivery to me, and I'll reply to the address you gave.", "ok");
+        say("Thanks, your message is on its way. I'll reply by email.", "ok");
       } else {
         say(body.message ?? "Your message didn't send. Please try again in a few minutes.", "error");
       }

@@ -38,23 +38,14 @@ export const percent = (r: number, digits = 2): string => `${Number((r * 100).to
 
 export type Stat = { id: string; value: string; label: string };
 
-// The three figures beside my name (Hero.astro); my lab shows the others. Their labels are in the HTML from the start, so
-// the figures can arrive without moving anything.
-export const HEADLINE = [
-  { id: "uptime", label: "service checks passed, last 7 days" },
-  { id: "machines", label: "machines up right now" },
-  { id: "prs", label: "pull requests merged into my lab" },
-];
-const headline = (id: string, value: string): Stat => ({ id, value, label: HEADLINE.find((h) => h.id === id)!.label });
-export const isHeadline = (s: Stat): boolean => HEADLINE.some((h) => h.id === s.id);
+// The one figure beside my name (Hero.astro), which has its label in the HTML from the start. Null when it's missing.
+export const healthChecks = (f: LiveFigures): string | null =>
+  has(f, "uptime_7d_ratio") ? percent(f.uptime_7d_ratio!) : null;
 
-// The reliability, speed and delivery figures, in the order the page shows them. Missing figures are left out rather
-// than shown as zero.
+// My lab's speed and delivery figures, in the order the page shows them. Missing figures are left out rather than shown
+// as zero.
 export function stats(f: LiveFigures): Stat[] {
   const out: Stat[] = [];
-  if (has(f, "uptime_7d_ratio")) out.push(headline("uptime", percent(f.uptime_7d_ratio!)));
-  if (has(f, "machines_online") && has(f, "machines_expected"))
-    out.push(headline("machines", `${f.machines_online}/${f.machines_expected}`));
   if (has(f, "check_response_seconds"))
     out.push({
       id: "response",
@@ -65,6 +56,5 @@ export function stats(f: LiveFigures): Stat[] {
     out.push({ id: "deploys", value: whole.format(f.deploys_day!), label: "deploys in the last day" });
   if (has(f, "ci_jobs_day"))
     out.push({ id: "ci", value: whole.format(f.ci_jobs_day!), label: "CI jobs in the last day" });
-  if (has(f, "pull_requests_merged")) out.push(headline("prs", whole.format(f.pull_requests_merged!)));
   return out;
 }

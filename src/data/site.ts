@@ -9,9 +9,16 @@ export const person = {
   role: "Systems and infrastructure engineer",
   alsoWelcome: "Platform and SRE roles are welcome too", // Nick's words (PRODUCT.md), for the lookup
   // What a recruiter filters by. Nick approved each of these for the page (PRODUCT.md).
-  place: "Vancouver Island, BC (Pacific Time)",
+  place: "Vancouver Island, BC",
+  clock: "the same time as Seattle in summer, one hour ahead in winter",
   arrangements: "Remote, hybrid or on-site, and open to relocating",
   availability: "Full time, with two weeks' notice",
+  // Nick's approved wording. The first sentence is also the search description and the link preview.
+  summary: [
+    "I set up and look after the servers a business runs on, so they stay up, backed up and secure.",
+    "When something breaks, I find out why and fix it for good.",
+    "And I'll explain it in plain English.",
+  ],
   github: "https://github.com/Thedougler",
   showcase: "https://mylab.nickdavenock.pro/",
 };

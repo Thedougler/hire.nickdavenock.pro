@@ -8,9 +8,8 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
     <h2 id="homelab-title">My lab</h2>
     <p class="lede">You'd trust a mechanic whose own car runs well. Here's mine, running right now.</p>
 
-    <!-- The live figures that aren't beside my name (HEADLINE in live.ts), from the cluster's Prometheus, as on the public
-         dashboard, and the year's output from GitHub. Hidden unless they arrive, and it names only the sources that
-         answered. -->
+    <!-- Live figures (stats in live.ts) from the cluster's Prometheus, as on the public dashboard, and the year's output
+         from GitHub. Hidden unless they arrive, and it names only the sources that answered. -->
     <div class="live" data-stats hidden>
       <dl class="stats" data-stats-list data-reveal-children></dl>
       <p class="source">
@@ -421,7 +420,7 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
 </style>
 
 <script>
-  import { fetchLive, isHeadline, stats } from "../scripts/live";
+  import { fetchLive, stats } from "../scripts/live";
   import { fetchGitHub, githubStats } from "../scripts/github";
   import { initRoute } from "../scripts/trace";
 
@@ -432,7 +431,7 @@ import { capabilities, deliveryPath, person, requestPath } from "../data/site";
   const list = root?.querySelector<HTMLElement>("[data-stats-list]");
   if (root && list) {
     void Promise.all([fetchLive(), fetchGitHub()]).then(([figures, github]) => {
-      const fromLive = figures ? stats(figures).filter((s) => !isHeadline(s)) : [];
+      const fromLive = figures ? stats(figures) : [];
       const fromGitHub = github ? githubStats(github) : [];
       const shown = [...fromLive, ...fromGitHub];
       if (!shown.length) return;

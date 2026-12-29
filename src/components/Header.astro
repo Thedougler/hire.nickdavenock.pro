@@ -11,15 +11,6 @@ import { person } from "../data/site";
         <li><a href="#homelab">My lab</a></li>
         <li><a href="#ai">AI</a></li>
         <li><a href="#contact">Contact</a></li>
-        <li>
-          <a href={person.showcase}>
-            Live dashboard
-            <!-- Lucide's arrow-up-right (ISC): this one leaves the site. -->
-            <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
-              <path d="M7 7h10v10M7 17 17 7"></path>
-            </svg>
-          </a>
-        </li>
       </ul>
     </nav>
   </div>
@@ -70,7 +61,6 @@ import { person } from "../data/site";
   nav a {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
     min-width: 1.5rem;
     min-height: 2.75rem;
     padding-inline: 0.4rem;
@@ -80,22 +70,10 @@ import { person } from "../data/site";
     font-size: var(--step--1);
     transition: color 150ms;
   }
-  svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.25;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
   nav a:hover {
     color: var(--ink);
   }
-  /* Narrow screens keep the page's own sections and drop the dashboard first, which my lab links to as well. */
-  @media (max-width: 34rem) {
-    nav li:nth-child(5) {
-      display: none;
-    }
-  }
+  /* The narrowest screens drop the AI section's link, so the others keep one line beside the name. */
   @media (max-width: 22.5rem) {
     nav li:nth-child(3) {
       display: none;
