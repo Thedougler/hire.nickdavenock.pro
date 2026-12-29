@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-// liveSeries maps the JSON names the page reads to queries over the homelab's public showcase recording rules. Each
-// query reads exactly one series on the showcase's approved allowlist (homelab-ops policy/showcase/allowlist.rego),
+// liveSeries maps the JSON names /api/live answers with to queries over the homelab's public showcase recording rules.
+// Each query reads exactly one series on the showcase's approved allowlist (homelab-ops policy/showcase/allowlist.rego),
 // the figures already public on the live dashboard, at most wrapped in one function: sum() folds a labelled series
 // into one figure, and avg_over_time() reads its last 7 days (Prometheus keeps no more).
 var liveSeries = map[string]string{

@@ -54,11 +54,10 @@ func newApp(cfg config, site fs.FS, logger *slog.Logger) (*app, error) {
 	}, nil
 }
 
-// contentSecurityPolicy allows only this origin, plus the Hugging Face Hub for the in-browser model's files.
-// 'wasm-unsafe-eval' lets WebAssembly compile; no inline script is allowed (the build emits none).
-const contentSecurityPolicy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; " +
-	"img-src 'self' data:; font-src 'self'; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co; " +
-	"worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+// contentSecurityPolicy allows only this origin, and no inline script or worker (the build emits none).
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+	"img-src 'self' data:; font-src 'self'; connect-src 'self'; " +
+	"worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -68,10 +67,7 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()")
 		h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-		// Cross-origin isolation lets the WebAssembly runtime use threads; "credentialless" keeps CORS fetches of the
-		// model working without the Hub sending a CORP header.
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
-		h.Set("Cross-Origin-Embedder-Policy", "credentialless")
 		next.ServeHTTP(w, r)
 	})
 }

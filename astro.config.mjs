@@ -29,7 +29,6 @@ export default defineConfig({
   // The Go server sends the CSP header; Astro adds no CSP <meta>.
   security: { csp: false },
   vite: {
-    worker: { format: "es" },
     // assetsInlineLimit 0 keeps every script an external file, so the CSP needs no inline-script allowance.
     build: {
       target: "es2022",

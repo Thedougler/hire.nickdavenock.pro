@@ -17,12 +17,12 @@ import (
 )
 
 // The language model on the cluster: any OpenAI-compatible server (llama.cpp's llama-server, vLLM) at LLM_URL. It
-// answers from the page's own copy (prompt.json, built from src/), Nick's repositories as GitHub lists them
-// (github.go), documentation Context7 finds for the question (context7.go) and the public live figures, never
-// anything else. The page offers it only while the cluster-llm flag is on and the server answers its health check,
-// so it is never shown deployed-but-broken or working-but-unannounced.
+// answers from the page's own copy (prompt.json), Nick's repositories as GitHub lists them (github.go), documentation
+// Context7 finds for the question (context7.go) and the public live figures, never anything else. It answers only while
+// the cluster-llm flag is on and the server answers its health check. The build no longer has a prompt.json and nothing
+// on the page calls it, so the model stays off.
 const (
-	maxQuestion  = 300 // characters, the same cap as the page's input
+	maxQuestion  = 300 // characters
 	maxReplyToks = 400
 )
 

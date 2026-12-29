@@ -1,60 +1,40 @@
 ---
-import { caseStudies, caseStudyFacts, contributions, person } from "../data/site";
-
-const isPull = (url: string) => /\/pull\/\d+$/.test(url);
+import { howFacts, person, stories } from "../data/site";
 ---
 
-<!-- Four case studies and two smaller contributions from site.ts, complete in the HTML: each case study shows its
-     outcome and its links, and unfolds how it was done. GitHub (/api/github, src/scripts/github.ts) then adds each
-     featured pull request's state to the line kept free for it, and fills the list below with the repositories I've
-     pinned and my other pull requests, so nothing above it moves. -->
+<!-- Three stories from site.ts, complete in the HTML. The title and the result tell each one to an employer; an engineer
+     finds the links to its source and, unfolded, how it was done. -->
 <section id="work" aria-labelledby="work-title">
   <div class="wrap">
     <h2 id="work-title">Projects</h2>
     <div data-reveal-children>
-      {caseStudies.map((c) => <article aria-labelledby={`case-${c.id}`}>
-        <h3 id={`case-${c.id}`}>{c.title}</h3>
-        <p class="result">{c.result}</p>
-        <ul class="links">
-          {c.links.map((l) => <li>
-            <a class="tap" href={l.url}>{l.text}</a>
-            {isPull(l.url) && <span class="state" data-pull-state={l.url}></span>}
-          </li>)}
-        </ul>
-        <details class="how">
+      {stories.map((s) => <article aria-labelledby={`story-${s.id}`}>
+        <h3 id={`story-${s.id}`}>{s.title}</h3>
+        <p class="result">{s.result}</p>
+        {s.links && <ul class="links">
+          {s.links.map((l) => <li><a class="tap" href={l.url}>{l.text}</a></li>)}
+        </ul>}
+        {s.how && <details class="how">
           <summary>
             <span class="toggle" aria-hidden="true"></span>
-            How I did it<span class="visually-hidden">: {c.title}</span>
+            How I did it<span class="visually-hidden">: {s.title}</span>
           </summary>
           <dl class="facts">
-            {caseStudyFacts(c).map(([label, body]) => <div>
+            {howFacts(s.how).map(([label, body]) => <div>
               <dt>{label}</dt>
               <dd>{body}</dd>
             </div>)}
           </dl>
-          {c.steps && <ol class="steps">
-            {c.steps.map((s) => <li>
-              <h4>{s.title}</h4>
-              <p>{s.body}</p>
+          {s.how.steps && <ol class="steps">
+            {s.how.steps.map((step) => <li>
+              <h4>{step.title}</h4>
+              <p>{step.body}</p>
             </li>)}
           </ol>}
-        </details>
+        </details>}
       </article>)}
     </div>
-
-    <ul class="contributions" data-reveal-children>
-      {contributions.map((c) => <li>
-        <h3>{c.kind}</h3>
-        <p>{c.body}</p>
-        <p class="proof">
-          <a class="tap" href={c.url}>{c.repo}</a>
-          {isPull(c.url) && <span class="state" data-pull-state={c.url}></span>}
-        </p>
-      </li>)}
-    </ul>
-
-    <div class="list" data-projects data-reveal-children hidden></div>
-    <p class="all"><a class="tap" href={person.github}>All my repositories on GitHub</a></p>
+    <p class="profile"><a class="tap" href={person.github}>My GitHub profile</a></p>
   </div>
 </section>
 
@@ -63,7 +43,7 @@ const isPull = (url: string) => /\/pull\/\d+$/.test(url);
     border-top: 1px solid var(--line);
     padding-block: var(--space-l);
   }
-  /* The first case study leads. */
+  /* The first story leads. */
   article:first-child h3 {
     font-size: var(--step-2);
     letter-spacing: -0.02em;
@@ -97,15 +77,13 @@ const isPull = (url: string) => /\/pull\/\d+$/.test(url);
     display: none;
   }
   .facts,
-  .steps,
-  .contributions {
+  .steps {
     display: grid;
     gap: var(--space-m) var(--space-l);
     margin: var(--space-m) 0 0;
   }
   @media (min-width: 40rem) {
-    .facts,
-    .contributions {
+    .facts {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
@@ -122,116 +100,29 @@ const isPull = (url: string) => /\/pull\/\d+$/.test(url);
     font-weight: 600;
     line-height: inherit;
   }
-  .facts dd {
+  .facts dd,
+  .steps p {
     margin: 0;
     color: var(--muted);
     max-width: 62ch;
-  }
-
-  .steps,
-  .contributions {
-    list-style: none;
-    padding: 0;
   }
   .steps {
     margin-top: var(--space-l);
     padding: var(--space-m);
+    list-style: none;
     background: var(--raise);
     border-radius: var(--radius);
   }
-  .steps li,
-  .contributions li {
-    display: flex;
-    flex-direction: column;
-  }
-  .steps p,
-  .contributions p {
-    max-width: 62ch;
-  }
-  .steps p:not(.proof),
-  .contributions p:not(.proof) {
-    color: var(--muted);
-  }
-  .contributions {
-    border-top: 1px solid var(--line);
-    padding-block: var(--space-l);
-    margin: 0;
-  }
-  .contributions h3 {
-    margin-bottom: 0.5em;
-  }
 
-  /* A pull request's state has its own line, there before the state is, so that filling it moves nothing. */
-  .proof {
-    margin-top: 0.4rem;
-  }
-  .state {
-    display: block;
-    min-height: 1lh;
-    color: var(--muted);
-    font-size: var(--step--1);
-  }
-
-  .list {
-    border-top: 1px solid var(--line);
-  }
-  .list :global(.project) {
-    border-bottom: 1px solid var(--line);
-  }
-  .list :global(summary:hover h3) {
-    color: var(--accent);
-  }
-  .list :global(summary) {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.4rem var(--space-m);
-    align-items: start;
-    padding-block: var(--space-m);
-    cursor: pointer;
-    list-style: none;
-  }
-  .list :global(summary::-webkit-details-marker) {
-    display: none;
-  }
-  .list :global(summary:focus-visible) {
-    outline-offset: 4px;
-  }
-  @media (min-width: 52rem) {
-    .list :global(summary) {
-      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) 1rem;
-    }
-  }
-  .list :global(h3) {
-    font-size: var(--step-1);
-  }
-  .list :global(.summary) {
-    color: var(--muted);
-    max-width: 56ch;
-    grid-row: 2;
-  }
-  @media (min-width: 52rem) {
-    .list :global(.summary) {
-      grid-row: auto;
-    }
-  }
-  .list :global(.toggle) {
-    grid-row: 1;
-    grid-column: -2;
-    margin-top: 0.3em;
-  }
-  /* A plus that turns into a minus as its row opens. */
-  :is(.how, .list) :global(.toggle) {
+  /* A plus that turns into a minus as the story opens. */
+  .toggle {
     position: relative;
     flex: none;
-    width: 1rem;
-    height: 1rem;
-  }
-  .how .toggle {
     width: 0.75rem;
     height: 0.75rem;
   }
-  :is(.how, .list) :global(.toggle::before),
-  :is(.how, .list) :global(.toggle::after) {
+  .toggle::before,
+  .toggle::after {
     content: "";
     position: absolute;
     inset: calc(50% - 1px) 0 auto;
@@ -240,67 +131,30 @@ const isPull = (url: string) => /\/pull\/\d+$/.test(url);
     background: var(--accent);
     transition: transform 200ms var(--ease-out);
   }
-  :is(.how, .list) :global(.toggle::after) {
+  .toggle::after {
     transform: rotate(90deg);
   }
-  .how[open] .toggle::after,
-  .list :global(.project[open] .toggle::after) {
+  .how[open] .toggle::after {
     transform: rotate(0deg);
   }
-  .list :global(.detail) {
-    display: grid;
-    gap: 0.8em var(--space-m);
-    padding-bottom: var(--space-m);
-  }
-  .list :global(.detail p) {
-    max-width: 62ch;
-    margin: 0;
-  }
-  .list :global(.meta) {
-    color: var(--muted);
-    font-size: var(--step--1);
-  }
-  @media (min-width: 52rem) {
-    .list :global(.detail) {
-      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) 1rem;
-    }
-    .list :global(.detail p) {
-      grid-column: 2;
-    }
-  }
 
-  /* Opening a row unfolds its detail where the browser can animate to an auto height. */
+  /* Opening a story unfolds its detail where the browser can animate to an auto height. */
   @supports (interpolate-size: allow-keywords) {
-    .how,
-    .list :global(.project) {
+    .how {
       interpolate-size: allow-keywords;
     }
-    .how::details-content,
-    .list :global(.project::details-content) {
+    .how::details-content {
       height: 0;
       overflow: clip;
       transition:
         height 260ms var(--ease-out),
         content-visibility 260ms allow-discrete;
     }
-    .how[open]::details-content,
-    .list :global(.project[open]::details-content) {
+    .how[open]::details-content {
       height: auto;
     }
   }
-  .all {
+  .profile {
     margin-top: var(--space-m);
   }
 </style>
-
-<script>
-  import { fetchGitHub } from "../scripts/github";
-  import { renderProjects, showPullStates } from "../scripts/projects";
-
-  const list = document.querySelector<HTMLElement>("[data-projects]");
-  const slots = document.querySelectorAll<HTMLElement>("[data-pull-state]");
-  if (list)
-    void fetchGitHub().then(
-      (facts) => facts && renderProjects(list, facts.pinned, showPullStates(slots, facts.upstream)),
-    );
-</script>

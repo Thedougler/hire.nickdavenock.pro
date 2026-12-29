@@ -18,16 +18,16 @@ import (
 )
 
 // Nick's GitHub, read from the GraphQL API at most once an hour: his contribution totals, his own and hobvtt's
-// active repositories, his pinned ones, his recent pull requests to other people's public projects and the two the
-// page's case studies feature, by number. The page and the cluster model both read it, so what they say about his work
-// comes from GitHub rather than a hand-kept list.
+// active repositories, his pinned ones, his recent pull requests to other people's public projects and two featured
+// ones, by number. The cluster model reads a note of the repositories and pull requests, so what it says about his work
+// comes from GitHub rather than a hand-kept list. The page reads none of it.
 //
 // The token can see private repositories. Of those only the name, description, language and last push leave this
 // file: never a link, and never anything read from the README, so a private project is named but never described
 // beyond what its own description says.
 //
-// The featured pull requests are the ones in src/data/site.ts. They have their own aliased lookups, because newer pull
-// requests push them out of the recent ones and a closed one never is among them.
+// The featured pull requests have their own aliased lookups, because newer pull requests push them out of the recent
+// ones and a closed one never is among them.
 // Context7: /github/docs, "GraphQL aliases"
 const githubQuery = `query {
   user(login: "Thedougler") {

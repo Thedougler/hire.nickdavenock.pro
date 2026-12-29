@@ -1,7 +1,6 @@
 /* Tokens (DESIGN.md says how to use them). Blue is the page's one accent: the band at the top, the main button, links and
-   focus. Green and amber only ever mean live activity, on the cluster or in the visitor's browser, borrowed from a switch
-   port's LEDs: green is a link that's up, amber is work in progress. Red is an error. Light by default, dark when the
-   visitor's system is. */
+   focus. Green and amber only ever mean live activity, borrowed from a switch port's LEDs: green is a link that's up,
+   amber is work in progress. Red is an error. Light by default, dark when the visitor's system is. */
 :root {
   color-scheme: light dark;
   --bg: #fcfcfd;
@@ -38,8 +37,6 @@
   --wide: 68rem;
   --radius: 10px;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* A long, soft landing for things settling into place as the page scrolls. */
-  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -194,7 +191,7 @@ section {
 section > .wrap > h2 {
   margin-bottom: var(--space-l);
 }
-/* A section's one lead sentence, when it needs one: it sits under the heading and takes the heading's gap below. */
+/* A section's lead, when it needs one: it sits under the heading and takes the heading's gap below. */
 section > .wrap > h2:has(+ .lede) {
   margin-bottom: var(--space-s);
 }
@@ -204,6 +201,37 @@ section > .wrap > h2:has(+ .lede) {
   color: var(--muted);
   font-size: var(--step-1);
   line-height: 1.45;
+}
+
+/* Rows between hairlines, each led by its term: beside the text on a wide screen, above it on a phone. */
+.rows {
+  margin: 0;
+}
+.rows > div {
+  display: grid;
+  gap: 0.35rem var(--space-l);
+  padding-block: var(--space-m);
+  border-top: 1px solid var(--line);
+}
+.rows > div:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.rows dt {
+  font-size: var(--step-1);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.rows dd {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--muted);
+}
+@media (min-width: 52rem) {
+  .rows > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .button {
@@ -322,7 +350,7 @@ section > .wrap > h2:has(+ .lede) {
   color: var(--danger);
 }
 
-/* A status LED: idle grey, green once its link is up, amber while traffic passes. */
+/* A status LED: idle grey, amber for a moment as its live figure arrives, then green (`link`, below). */
 .led {
   display: inline-block;
   flex: none;
@@ -330,24 +358,8 @@ section > .wrap > h2:has(+ .lede) {
   height: 0.625rem;
   border-radius: 50%;
   background: var(--faint);
-  transition:
-    background-color 200ms,
-    box-shadow 200ms;
 }
-.led[data-up] {
-  background: var(--up);
-  box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--up) 18%, transparent);
-}
-.led[data-busy] {
-  background: var(--activity);
-  box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--activity) 22%, transparent);
-  animation: blink 900ms steps(2, jump-none) infinite;
-}
-@keyframes blink {
-  50% {
-    opacity: 0.35;
-  }
-}
+
 /* Scroll reveal (src/scripts/reveal.ts sets data-motion, then data-shown="reveal" on each block as it comes into view;
    blocks on screen at load get a bare data-shown and don't move). One short rise and fade on the compositor, with no
    scale so text stays crisp. The media query means switching to reduced motion shows everything at once. */
@@ -366,16 +378,6 @@ section > .wrap > h2:has(+ .lede) {
     transform: translateY(0.5rem);
   }
 }
-@keyframes draw-down {
-  from {
-    transform: scaleY(0);
-  }
-}
-@keyframes draw-across {
-  from {
-    transform: scaleX(0);
-  }
-}
 
 /* Shared motion. Keyframe names are global even inside a component's scoped <style>, so they are defined once here. */
 @keyframes fade {
@@ -383,13 +385,7 @@ section > .wrap > h2:has(+ .lede) {
     opacity: 0;
   }
 }
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-}
-/* An LED as a request passes it: amber for a moment, then settled green. */
+/* An LED as its live figure arrives: amber for a moment, then settled green. */
 @keyframes link {
   0% {
     background: var(--faint);

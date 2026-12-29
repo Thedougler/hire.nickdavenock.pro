@@ -1,44 +1,54 @@
 ---
-import { skills } from "../data/site";
+import { ability, person } from "../data/site";
 ---
 
-<!-- A list to scan for keywords. Each name links to where the skill shows. -->
+<!-- What I can do: what my lab shows an employer, then my skills. Each skill leads with a plain sentence; the tools a
+     recruiter searches for are in smaller text under it. Static text, with one link to the public dashboard. -->
 <section id="skills" aria-labelledby="skills-title">
   <div class="wrap">
-    <h2 id="skills-title">Skills</h2>
-    <dl>
-      {skills.map((s) => <div>
-        <dt><a class="tap" href={s.url}>{s.name}</a></dt>
-        <dd>{s.tools}</dd>
+    <h2 id="skills-title">What I can do</h2>
+    <p class="lede">{ability.lede}</p>
+    <ul class="benefits" data-reveal-children>
+      {ability.benefits.map((b) => <li>{b}</li>)}
+    </ul>
+    <dl class="rows" data-reveal-children>
+      {ability.skills.map((s) => <div>
+        <dt>{s.name}</dt>
+        <dd>{s.body}</dd>
+        <dd class="tools">{s.tools}</dd>
       </div>)}
     </dl>
+    <p class="dashboard"><a class="tap" href={person.showcase}>See it running on my public dashboard</a></p>
   </div>
 </section>
 
 <style>
-  dl {
+  .benefits {
     display: grid;
-    column-gap: var(--space-l);
-    margin: 0;
+    gap: var(--space-m) var(--space-l);
+    margin: 0 0 var(--space-l);
+    padding: 0;
+    list-style: none;
   }
-  div:has(> dt) {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: 0.1rem var(--space-s);
-    padding-block: 0.3rem;
-    border-top: 1px solid var(--line);
-  }
-  dt {
+  .benefits li {
+    max-width: 46ch;
     font-weight: 600;
   }
-  dd {
-    margin: 0;
-    padding-block: 0.3em; /* as .tap, so both first lines sit level */
-    color: var(--muted);
-  }
-  @media (min-width: 62rem) {
-    dl {
+  @media (min-width: 40rem) {
+    .benefits {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+  }
+  .rows .tools {
+    font-size: var(--step--1);
+  }
+  @media (min-width: 52rem) {
+    /* Both lines stand beside the name. */
+    .rows dd {
+      grid-column: 2;
+    }
+  }
+  .dashboard {
+    margin-top: var(--space-m);
   }
 </style>

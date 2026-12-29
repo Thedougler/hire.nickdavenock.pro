@@ -1,0 +1,16 @@
+---
+import { quickAnswers } from "../data/site";
+---
+
+<!-- What an employer asks first, answered in plain text. -->
+<section id="answers" aria-labelledby="answers-title">
+  <div class="wrap">
+    <h2 id="answers-title">Quick answers</h2>
+    <dl class="rows" data-reveal-children>
+      {quickAnswers.map((a) => <div>
+        <dt>{a.question}</dt>
+        <dd>{a.answer}</dd>
+      </div>)}
+    </dl>
+  </div>
+</section>

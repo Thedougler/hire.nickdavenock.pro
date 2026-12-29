@@ -21,10 +21,9 @@ module.exports = {
         "categories:best-practices": ["error", { minScore: 0.95 }],
         "categories:seo": ["error", { minScore: 0.95 }],
         "cumulative-layout-shift": ["error", { maxNumericValue: 0.02 }],
-        // The initial page load must stay small: the embedding model is lazy-loaded near the AI section, the language
-        // model only when the visitor asks for it.
+        // The initial page load must stay small.
         "total-byte-weight": ["error", { maxNumericValue: 350000 }],
-        // The script the initial page load runs, the main thread's work (23.8 kB in 10 requests on 2026-12-22).
+        // The script the initial page load runs, the main thread's work (13.9 kB in 8 requests on 2026-12-29).
         "resource-summary:script:size": ["error", { maxNumericValue: 40000 }],
       },
     },

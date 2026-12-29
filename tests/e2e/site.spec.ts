@@ -1,8 +1,7 @@
 import { randomInt } from "node:crypto";
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { person } from "../../src/data/site";
-import { ask, GITHUB, open, settledModel, turnOnModel } from "./fixtures";
+import { open } from "./fixtures";
 
 // Waits for the page to come to rest: the hero's live figure arrived and every finite, time-driven animation and
 // transition ended. The figure fades in, and axe reads half-faded text as low contrast. The header's scroll-driven edge
@@ -19,13 +18,9 @@ async function settled(page: Page) {
   );
 }
 
-// Waits until everything that arrives after the first paint has, for a page opened with `open`'s own feeds: what the
-// trace and the two feeds fill in, the fonts, then `settled`.
+// Waits until everything that arrives after the first paint has, for a page opened with `open`'s own live figure: the
+// fonts, then `settled`.
 async function loaded(page: Page) {
-  await expect(page.locator("[data-route]")).toHaveAttribute("data-via", /./);
-  await expect(page.locator('[data-stats] [data-stat="commits"]')).toBeAttached();
-  await expect(page.locator('#work li:has(a[href$="pull/134"])')).toContainText(/\bopen\b/i);
-  await expect(page.locator("[data-projects] h3")).toHaveCount(2);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await settled(page);
 }
@@ -47,7 +42,7 @@ test("security headers are set", async ({ page }) => {
 });
 
 test("no serious accessibility problems", async ({ page }) => {
-  // Live figures fade in; mid-fade text has less contrast than it settles at, so check the settled page.
+  // The live figure fades in; mid-fade text has less contrast than it settles at, so check the settled page.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
   await loaded(page);
@@ -98,128 +93,13 @@ test("on a phone the first screen holds the summary and both calls to action", a
   await expect(work).toHaveAttribute("href", "#work");
 });
 
-test("the route names the pod that answered", async ({ page }) => {
-  await open(page);
-  const route = page.locator("[data-route]");
-  await expect(route, "the route waits until it is on screen").not.toHaveAttribute("data-state", "live");
-  await route.scrollIntoViewIfNeeded();
-  await expect(route).toHaveAttribute("data-state", "live");
-  await expect(route.locator('[data-value="pod"]')).not.toBeEmpty();
-  await expect(route.locator("[data-timing]")).toContainText("The server answered in");
-});
-
-test("on a Cloudflare visit the edge panel names the data centre the trace reports", async ({ page }) => {
-  await page.route("**/api/trace", (r) =>
-    r.fulfill({ json: { pod: "portfolio-7d9f", edge: "YVR", nodes: 4, serverMicros: 42 } }),
-  );
-  await open(page);
-  const route = page.locator("[data-route]");
-  await route.scrollIntoViewIfNeeded();
-  await expect(route).toHaveAttribute("data-state", "live");
-  const edgePanel = page.locator("#hop-panel-edge");
-  await expect(edgePanel).toBeVisible();
-  await expect(edgePanel).toContainText("YVR");
-});
-
-test("on a direct visit no route panel says the request went through Cloudflare", async ({ page }) => {
-  await page.route("**/api/trace", (r) =>
-    r.fulfill({ json: { pod: "portfolio-7d9f", edge: null, nodes: 4, serverMicros: 42 } }),
-  );
-  await open(page);
-  const route = page.locator("[data-route]");
-  await route.scrollIntoViewIfNeeded();
-  await expect(route).toHaveAttribute("data-state", "live");
-  await expect(route.locator('[data-value="edge"]')).toHaveText("Not used");
-  const throughCloudflare = /your (browser|request) (reached|passed|went|travelled|came)/i;
-  await expect(page.locator("#hop-panel-edge")).not.toContainText(throughCloudflare);
-  await expect(page.locator("#hop-panel-tunnel")).not.toContainText(throughCloudflare);
-});
-
-test("without a trace the route says it is a generic example, not this visit's path", async ({ page }) => {
-  await page.route("**/api/trace", (r) => r.fulfill({ status: 503, json: { message: "The trace is unavailable." } }));
-  const traced = page.waitForResponse("**/api/trace");
-  await open(page);
-  await traced;
-  const route = page.locator("[data-route]");
-  await route.scrollIntoViewIfNeeded();
-  const values = route.locator("[data-value]");
-  expect(await values.count()).toBeGreaterThan(0);
-  for (const value of await values.all()) await expect(value).toHaveText("");
-  await expect(route).toContainText(/example/i, { useInnerText: true });
-  await expect(page.locator("#hop-panel-edge")).not.toContainText("Your browser reached");
-});
-
-test("the hero shows one live figure, and my lab the others with the year's output on GitHub", async ({ page }) => {
+test("the hero shows one live figure", async ({ page }) => {
   await open(page);
   await expect(page.locator("#top dd")).toHaveText(["99.94%"]);
   await expect(page.locator("#top dd")).toBeVisible();
-  const stats = page.locator("[data-stats]");
-  await expect(stats).toBeVisible();
-  await expect(stats.locator('[data-stat="response"] dd')).toHaveText("38 ms");
-  await expect(stats.locator('[data-stat="commits"] dd')).toHaveText("17,572");
 });
 
-test("projects are my pinned repositories and my pull requests upstream", async ({ page }) => {
-  await open(page);
-  const list = page.locator("[data-projects]");
-  // The featured pull requests (#408, #134) are shown in the case studies, so the list does not repeat them.
-  await expect(list.locator("h3")).toHaveText(["hob", "example/widget"]);
-  await list.locator("summary", { hasText: "example/widget" }).click();
-  await expect(list).toContainText("Merged into example/widget, a project with 12 stars, on 20 November 2026.");
-  await expect(list.getByRole("link", { name: "The pull request on GitHub" })).toHaveAttribute("href", /pull\/7$/);
-});
-
-test("the featured pull requests show their live state in their case studies", async ({ page }) => {
-  // #134 is merged in this feed, so its state can only come from /api/github; #408 keeps the fixture's OPEN state.
-  const feed = {
-    ...GITHUB,
-    upstream: GITHUB.upstream.map((u) =>
-      u.url.endsWith("/pull/134") ? { ...u, state: "MERGED", mergedAt: "2026-12-18T00:00:00Z" } : u,
-    ),
-  };
-  await open(page, "/", (r) => r.fulfill({ json: feed }));
-  const pr408 = page.locator("#work article").filter({ has: page.locator('a[href$="pull/408"]') });
-  await expect(pr408, "the case study that links #408").toHaveCount(1);
-  await expect(pr408).toContainText("Open since 10 December 2026");
-  const pr134 = page.locator('#work li:has(a[href$="pull/134"])');
-  await expect(pr134, "the example that links #134").toHaveCount(1);
-  await expect(pr134).toContainText(/\bmerged\b/i);
-});
-
-test("a delayed feed moves nothing in the curated work section, and the featured pull requests stay out of the list", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  let release!: () => void;
-  const feed = new Promise<void>((resolve) => (release = resolve));
-  await open(page, "/", async (r) => {
-    await feed;
-    await r.fulfill({ json: GITHUB });
-  });
-  const articles = page.locator("#work article");
-  await expect(articles).toHaveCount(4);
-  const measure = () =>
-    page.evaluate(() => {
-      const top = document.querySelector("#work")!.getBoundingClientRect().top;
-      const items = [...document.querySelectorAll("#work article")];
-      return {
-        hrefs: items.map((a) => a.querySelector("a")?.getAttribute("href") ?? ""),
-        tops: items.map((a) => a.querySelector("h2, h3, h4")!.getBoundingClientRect().top - top),
-      };
-    });
-  const before = await measure();
-  release();
-  await expect(page.locator('#work li:has(a[href$="pull/134"])')).toContainText(/\bopen\b/i);
-  await expect(page.locator("[data-projects] h3")).toHaveText(["hob", "example/widget"]);
-  const after = await measure();
-  expect(after.hrefs).toEqual(before.hrefs);
-  const drift = after.tops.map((t, i) => Math.abs(t - before.tops[i]));
-  expect(Math.max(...drift)).toBeLessThanOrEqual(1);
-  await expect(page.locator('[data-projects] a[href$="pull/408"]')).toHaveCount(0);
-  await expect(page.locator('[data-projects] a[href$="pull/134"]')).toHaveCount(0);
-});
-
-test("the live figures stay hidden when the cluster can't be reached, and nothing moves", async ({ page }) => {
+test("the live figure stays hidden when the cluster can't be reached, and nothing moves", async ({ page }) => {
   let release!: () => void;
   const answer = new Promise<void>((resolve) => (release = resolve));
   await page.route("**/api/live", async (r) => {
@@ -233,283 +113,56 @@ test("the live figures stay hidden when the cluster can't be reached, and nothin
   release();
   await (await answered).finished();
   await expect(page.locator("#top dd")).toBeHidden();
-  await expect(page.locator("[data-stats]")).toBeHidden();
   expect(await work.boundingBox()).toEqual(before);
-});
-
-test("with GitHub unavailable, my lab's figures don't name it as their source", async ({ page }) => {
-  await open(page, "/", (r) => r.fulfill({ status: 503, json: { message: "GitHub is unavailable." } }));
-  const source = page.locator("[data-stats] .source");
-  await expect(source.getByRole("link", { name: "my public dashboard" })).toBeVisible();
-  await expect(source.getByRole("link", { name: "GitHub" })).toBeHidden();
 });
 
 test("a jump to a section lands on text that already shows", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await open(page);
   await expect(page.locator("html")).toHaveAttribute("data-motion", "");
-  await expect(page.locator("#homelab-title")).toHaveCSS("opacity", "0");
-  await page.getByRole("navigation").getByRole("link", { name: "My lab" }).click();
+  await expect(page.locator("#skills-title")).toHaveCSS("opacity", "0");
+  await page.getByRole("navigation").getByRole("link", { name: "Skills" }).click();
   await expect(
     page.locator(":is(section > .wrap > h2, [data-reveal], [data-reveal-children] > *):not([data-shown])"),
   ).toHaveCount(0);
 });
 
-test("with GitHub unavailable, its questions say so, offer no hand-off and render no chips", async ({ page }) => {
-  await page.route("**/api/flags*", (r) => r.fulfill({ json: { clusterLlm: true, clusterModel: "qwen3-4b" } }));
-  await open(page, "/", (r) => r.fulfill({ status: 503, json: { message: "GitHub is unavailable." } }));
-  await expect(page.getByRole("radio", { name: "On my cluster" })).toBeVisible();
-  const result = page.locator("[data-ask-result]");
-  await page.getByLabel("Your question").fill("How much do you commit?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(result.getByRole("link", { name: /GitHub/ })).toHaveAttribute("href", person.github);
-  await expect(result.getByRole("button")).toHaveCount(0);
-  await expect(result).not.toContainText(/\d+ pods/);
-  await page.getByLabel("Your question").fill("What languages do you write?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(result.getByRole("link", { name: /GitHub/ })).toHaveAttribute("href", person.github);
-  await expect(result.getByRole("button")).toHaveCount(0);
-  await expect(result).not.toContainText("No figure answers");
-  await expect(page.locator("[data-suggest]", { hasText: "How much do you commit?" })).toHaveCount(0);
-  await expect(page.locator("[data-suggest]", { hasText: "What languages do you write?" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "How many pods are running right now?" })).toBeVisible();
+// The answers as the issue gives them, in Nick's words. Without JavaScript, so that they are text in the page itself.
+test.describe("with JavaScript disabled", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the usual first questions are answered in the page's text, just before the contact form", async ({ page }) => {
+    await page.goto("/");
+    const section = page.getByRole("region", { name: "Quick answers" });
+    await expect(section.getByRole("term")).toHaveText([
+      "When can you start?",
+      "Would you relocate?",
+      "What experience do you have?",
+      "How do you use AI?",
+    ]);
+    const answers = section.getByRole("definition");
+    await expect(answers).toHaveText([
+      "Two weeks after an offer. I'm looking for full-time work.",
+      "Yes. I can also work remotely, hybrid or on-site from Vancouver Island, BC.",
+      "I've spent most of my working life in tech sales, customer service and troubleshooting, at stores including The Source, Best Buy and Staples. At home I run my own servers, including the ones that send you this page. Around 2012, I worked in the IT department at Vancouver Island University, rolling out new, more efficient workstations across campus.",
+      "For work I can check. Anything that can't be undone waits for me.",
+    ]);
+    for (const answer of await answers.all()) await expect(answer).toBeVisible();
+    await expect(page.locator("section:has(+ #contact)")).toHaveAccessibleName("Quick answers");
+  });
 });
 
-test("a delayed GitHub feed shows Still loading, and a later question takes precedence over it", async ({ page }) => {
-  let release!: () => void;
-  const feed = new Promise<void>((resolve) => (release = resolve));
-  await open(page, "/", async (r) => {
-    await feed;
-    await r.fulfill({ json: GITHUB });
-  });
-  const result = page.locator("[data-ask-result]");
-  await page.getByLabel("Your question").fill("How much do you commit?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(result).toContainText("Still loading");
-  await page.getByLabel("Your question").fill("How many pods are running right now?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(result).toContainText("Right now 212 pods are running across 87 workloads.");
-  release();
-  await expect(page.locator('[data-stat="commits"] dd')).toHaveText("17,572");
-  await expect(result).toContainText("Right now 212 pods are running across 87 workloads.");
-  await expect(result).not.toContainText("17,572");
-  await page.getByLabel("Your question").fill("How much do you commit?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(result).toContainText("In the last year on GitHub I made 17,572 commits");
-});
-
-test("a question asked while GitHub loads is answered when it arrives, and its example is offered only then", async ({
-  page,
-}) => {
-  let release!: () => void;
-  const feed = new Promise<void>((resolve) => (release = resolve));
-  await open(page, "/", async (r) => {
-    await feed;
-    await r.fulfill({ json: GITHUB });
-  });
-  const result = page.locator("[data-ask-result]");
-  await expect(page.getByRole("button", { name: "How often do you deploy?" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "How much do you commit?" })).toBeHidden();
-  await page.getByLabel("Your question").fill("How much do you commit?");
-  await page.keyboard.press("Enter");
-  await expect(result).toContainText("Still loading");
-  release();
-  await expect(result).toContainText("In the last year on GitHub I made 17,572 commits");
-  await expect(page.getByRole("button", { name: "How much do you commit?" })).toBeVisible();
-});
-
-// Counts what the page asks of the Hugging Face Hub, where the embedding model comes from.
-function hubRequests(page: Page): string[] {
-  const urls: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().startsWith("https://huggingface.co/")) urls.push(r.url());
-  });
-  return urls;
-}
-
-test("the embedding model loads only for a question no keyword answers", async ({ page }) => {
-  const downloads = hubRequests(page);
+test("the page has no question box, and asks nothing of a model, GitHub or the request trace", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(r.url()));
   await open(page);
   await page.locator("#ai").scrollIntoViewIfNeeded();
-  const result = page.locator("[data-ask-result]");
-  await page.getByRole("button", { name: "Are you open to relocating?" }).click();
-  await expect(result).toContainText("Remote, hybrid or on-site, and open to relocating.");
-  await page.getByRole("button", { name: "What languages do you write?" }).click();
-  await expect(result).toContainText("written mostly in TypeScript (2)");
-  expect(downloads).toEqual([]);
-  await ask(page, "favourite pizza topping");
-  await expect.poll(() => downloads.length).toBeGreaterThan(0);
-});
-
-test("under the browser model's heading too, an unmatched question loads the embedding model; under the cluster's it doesn't", async ({
-  page,
-}) => {
-  // On the navigator itself, so that it wins over the prototype's getter, which `open` sets to hide WebGPU.
-  await page.addInitScript(() =>
-    Object.defineProperty(navigator, "gpu", { get: () => ({ requestAdapter: async () => ({}) }) }),
-  );
-  await page.route("**/api/flags*", (r) => r.fulfill({ json: { clusterLlm: true, clusterModel: "qwen3-4b" } }));
-  await page.route("**/api/chat", (r) =>
-    r.fulfill({
-      headers: { "content-type": "text/event-stream" },
-      body: 'data: {"t":"Margherita."}\n\nevent: done\ndata: {"tokens":2,"ms":600}\n\n',
-    }),
-  );
-  const downloads = hubRequests(page);
-  await open(page);
-  await page.getByRole("radio", { name: "On my cluster" }).check();
-  await ask(page, "favourite pizza topping");
-  await expect(page.locator("[data-ask-result] .answer-text")).toHaveText("Margherita.");
-  expect(downloads).toEqual([]);
-  await page.getByRole("radio", { name: "In your browser" }).check();
-  await expect.poll(() => downloads.length).toBeGreaterThan(0);
-});
-
-test("with Save-Data on, only its button loads the embedding model", async ({ page }) => {
-  await page.addInitScript(() =>
-    Object.defineProperty(Navigator.prototype, "connection", { get: () => ({ saveData: true }) }),
-  );
-  const downloads = hubRequests(page);
-  await open(page);
-  await ask(page, "favourite pizza topping");
-  await expect(page.locator("[data-ask-result]")).toContainText("No figure answers");
-  await expect(page.locator('[data-model="embed"] [data-state]')).toHaveText(/^Matches meaning/);
-  expect(downloads).toEqual([]);
-  await turnOnModel(page);
-  await expect(await settledModel(page)).toContainText("Couldn't start");
-});
-
-test("the request path explorer works from the keyboard", async ({ page }) => {
-  await open(page);
-  const first = page.getByRole("tab", { name: /Cloudflare edge/ });
-  await first.focus();
-  await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("tab", { name: /Cloudflare Tunnel/ })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel", { name: /Cloudflare Tunnel/ })).toBeVisible();
-  for (const [key, hop] of [
-    ["End", "pod"],
-    ["ArrowRight", "edge"],
-    ["ArrowLeft", "pod"],
-    ["ArrowUp", "gateway"],
-    ["Home", "edge"],
-  ]) {
-    await page.keyboard.press(key);
-    await expect(page.locator(`#hop-${hop}`), key).toBeFocused();
-    await expect(page.locator('[data-route] [aria-selected="true"]')).toHaveId(`hop-${hop}`);
-    await expect(page.locator("[data-route] [role=tabpanel]:visible")).toHaveId(`hop-panel-${hop}`);
-  }
-});
-
-for (const [visit, edge, lit] of [
-  ["Cloudflare", "YVR", ["edge", "tunnel", "gateway", "pod"]],
-  ["direct", null, ["gateway", "pod"]],
-] as const) {
-  test(`with reduced motion, a ${visit} visit lights only the hops it used, at once`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.route("**/api/trace", (r) =>
-      r.fulfill({ json: { pod: "portfolio-7d9f", edge, nodes: 4, serverMicros: 42 } }),
-    );
-    await open(page);
-    const route = page.locator("[data-route]");
-    await route.scrollIntoViewIfNeeded();
-    await expect(route).toHaveAttribute("data-state", "live");
-    await settled(page);
-    const green = await route.locator(".origin .led").evaluate((el) => getComputedStyle(el).backgroundColor);
-    const hops = await route.getByRole("tab").evaluateAll((tabs) =>
-      tabs.map((tab) => {
-        const led = getComputedStyle(tab.querySelector(".led")!);
-        return {
-          id: tab.id.replace("hop-", ""),
-          colour: led.backgroundColor,
-          seconds: parseFloat(led.animationDuration),
-        };
-      }),
-    );
-    expect(hops.filter((h) => h.colour === green).map((h) => h.id)).toEqual(lit);
-    expect(Math.max(...hops.map((h) => h.seconds))).toBeLessThanOrEqual(0.001);
-  });
-}
-
-test("the lookup answers from live data, word for word, and says when no figure answers", async ({ page }) => {
-  await open(page);
-  await page.getByRole("button", { name: "How many pods are running right now?" }).click();
-  await expect(page.locator("[data-ask-result]")).toContainText("Right now 212 pods are running across 87 workloads.");
-  await page.getByLabel("Your question").fill("How much do you commit?");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(page.locator("[data-ask-result]")).toContainText("In the last year on GitHub I made 17,572 commits");
-  await page.getByLabel("Your question").fill("How are backups done?");
-  await page.keyboard.press("Enter");
-  await expect(page.locator("[data-ask-result]")).toContainText('No figure answers "How are backups done?"');
-});
-
-test("in a browser without WebGPU and with the cluster's flag off, only the lookup shows", async ({ page }) => {
-  const flags = page.waitForResponse("**/api/flags*");
-  await open(page);
-  await (await flags).finished();
-  // The page has read its answer by the time a later request of its own has been answered.
-  await page.evaluate(() => fetch("/api/flags").then((r) => r.json()));
-  await expect(page.locator('[data-panel="lookup"]')).toBeVisible();
-  await expect(page.locator("[data-modes]")).toBeHidden();
-  await expect(page.locator('[data-panel="cluster"]')).toBeHidden();
-});
-
-test("a how question the lookup can't answer is handed to a language model", async ({ page }) => {
-  await page.route("**/api/flags*", (r) => r.fulfill({ json: { clusterLlm: true, clusterModel: "qwen3-4b" } }));
-  await page.route("**/api/chat", (r) =>
-    r.fulfill({
-      headers: { "content-type": "text/event-stream" },
-      body: 'data: {"t":"Longhorn backs up every volume."}\n\nevent: done\ndata: {"tokens":6,"ms":600}\n\n',
-    }),
-  );
-  await open(page);
-  await expect(page.locator('[data-mode="cluster"]')).toBeVisible();
-  await page.getByLabel("Your question").fill("How are backups done?");
-  await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Ask the model on my cluster" }).click();
-  await expect(page.getByRole("radio", { name: "On my cluster" })).toBeChecked();
-  await expect(page.locator("[data-ask-result] .answer-text")).toHaveText("Longhorn backs up every volume.");
-});
-
-test("the cluster's language model appears once its flag is on, for a preview visitor first, and streams answers", async ({
-  page,
-}) => {
-  const flagRequests: string[] = [];
-  await page.route("**/api/flags*", (r) => {
-    flagRequests.push(r.request().url());
-    return r.fulfill({ json: { clusterLlm: true, clusterModel: "qwen3-4b" } });
-  });
-  await page.route("**/api/chat", (r) =>
-    r.fulfill({
-      headers: { "content-type": "text/event-stream" },
-      body: 'data: {"t":"Longhorn backs up "}\n\ndata: {"t":"every volume."}\n\nevent: done\ndata: {"tokens":2,"ms":800}\n\n',
-    }),
-  );
-  await open(page);
-  await page.goto("/?preview=on");
-  await expect.poll(() => flagRequests.some((u) => u.endsWith("?preview=1"))).toBe(true);
-  await page.getByRole("radio", { name: "On my cluster" }).check();
-  await expect(page.locator('[data-panel="cluster"] [data-cluster-model]')).toHaveText("qwen3-4b");
-  await page.getByRole("button", { name: "How many pods are running right now?" }).click();
-  await expect(page.locator("[data-ask-result] .answer-text")).toHaveText("Longhorn backs up every volume.");
-  await expect(page.locator("[data-ask-result] .answer-meta")).toHaveText(
-    "Written by qwen3-4b on my cluster in 0.8 s, 2.5 tokens a second",
-  );
-  // Scroll motion fades blocks in; check them settled, as the page-wide accessibility test does.
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const results = await new AxeBuilder({ page })
-    .include("[data-ask]")
-    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
-});
-
-test("the AI model falls back to keywords when it can't load", async ({ page }) => {
-  await open(page);
-  await page.locator("#ai").scrollIntoViewIfNeeded();
-  await turnOnModel(page);
-  await expect(await settledModel(page)).toContainText("Couldn't start");
-  await page.getByRole("button", { name: "What's the uptime this week?" }).click();
-  await expect(page.locator("[data-ask-result]")).toContainText("99.94% of service checks passed");
+  await page.locator("#contact").scrollIntoViewIfNeeded();
+  await loaded(page);
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
+  expect(
+    requests.filter((url) => /huggingface\.co|\.hf\.co|\/api\/(chat|docs|flags|github|trace)|\/prompt\.json/.test(url)),
+  ).toEqual([]);
 });
 
 test("the contact form validates and sends", async ({ page }) => {
@@ -676,12 +329,6 @@ test.describe("visual", () => {
       animations: "disabled",
       caret: "hide",
       scale: "css",
-      mask: [
-        page.locator("[data-route] [data-value]"),
-        page.locator("[data-timing]"),
-        page.locator("[data-commit]"),
-        page.locator('[data-model="embed"]'),
-      ],
     });
     expect(shot).toMatchSnapshot("page.png");
   });

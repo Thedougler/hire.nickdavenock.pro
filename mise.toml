@@ -45,8 +45,6 @@ for channel in "" chromium; do
 done
 '''
 
-# The page names the commit it was built from (src/data/build.ts). A commit that changes none of the sources builds nothing,
-# so a local page keeps the older commit; the image always builds, so the deployed one is right.
 [tasks.build]
 description = "Build the site and the server binary (the server embeds dist/)"
 depends = ["setup:deps"]

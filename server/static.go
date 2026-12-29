@@ -54,8 +54,6 @@ func loadSite(site fs.FS) (*staticSite, error) {
 
 func contentType(p string) string {
 	switch path.Ext(p) {
-	case ".wasm":
-		return "application/wasm"
 	case ".mjs", ".js":
 		return "text/javascript; charset=utf-8"
 	case ".webmanifest":

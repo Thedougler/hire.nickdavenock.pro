@@ -37,7 +37,6 @@ func testSite() fstest.MapFS {
 		"404.html":             {Data: []byte("This page doesn't exist.")},
 		"sent/index.html":      {Data: []byte("Sent.")},
 		"_astro/app.abc123.js": {Data: []byte("console.log(1)")},
-		"_astro/model.wasm":    {Data: []byte{0, 97, 115, 109}},
 		"favicon.svg":          {Data: []byte("<svg/>")},
 		"prompt.json":          {Data: []byte(`{"system":"Answer from the notes only.","notes":[{"topic":"Backups","text":"Longhorn backs up every volume."}]}`)},
 	}
@@ -104,6 +103,21 @@ func TestStaticServing(t *testing.T) {
 	}
 }
 
+// The page loads nothing from another origin and runs no WebAssembly or worker, so the policy allows none of them.
+func TestContentSecurityPolicyAllowsOnlyThisOrigin(t *testing.T) {
+	policy := get(t, newTestApp(t, config{}).siteHandler(), "/", nil).Header().Get("Content-Security-Policy")
+	for _, directive := range []string{"connect-src 'self';", "worker-src 'none';"} {
+		if !strings.Contains(policy, directive) {
+			t.Errorf("the policy lacks %s %s", directive, policy)
+		}
+	}
+	for _, allowance := range []string{"https:", "blob:", "wasm-unsafe-eval"} {
+		if strings.Contains(policy, allowance) {
+			t.Errorf("the policy allows %s: %s", allowance, policy)
+		}
+	}
+}
+
 // The smoke test makes no outbound call, so this is what stops an image that can't verify GitHub or Context7.
 func TestSmokeNeedsCACertificates(t *testing.T) {
 	ca := httptest.NewTLSServer(http.NotFoundHandler())
@@ -137,7 +151,7 @@ func TestSmokeNeedsCACertificates(t *testing.T) {
 
 func TestContentTypes(t *testing.T) {
 	h := newTestApp(t, config{}).siteHandler()
-	for path, want := range map[string]string{"/_astro/model.wasm": "application/wasm", "/_astro/app.abc123.js": "text/javascript; charset=utf-8", "/favicon.svg": "image/svg+xml", "/": "text/html; charset=utf-8"} {
+	for path, want := range map[string]string{"/_astro/app.abc123.js": "text/javascript; charset=utf-8", "/favicon.svg": "image/svg+xml", "/": "text/html; charset=utf-8"} {
 		if got := get(t, h, path, nil).Header().Get("Content-Type"); got != want {
 			t.Errorf("%s: %q, want %q", path, got, want)
 		}

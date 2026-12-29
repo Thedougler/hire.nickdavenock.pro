@@ -7,24 +7,14 @@ served from his homelab's Kubernetes cluster.
 
 - **Site** (`src/`): a static, mobile-first Astro site. Each interactive section loads its own small script.
   - The hero says who Nick is, the role he wants, where and when he can work, and what he does for an employer. Beside it
-    is one live figure. The homelab section draws the path the visit took (`/api/trace`), from the Cloudflare data centre
-    to the pod. It's an accessible tab list that lights up hop by hop.
-  - The projects section has four case studies and two smaller contributions, written in `src/data/site.ts` and readable
-    without JavaScript. GitHub (`/api/github`) adds each featured pull request's state, the pinned repositories and other
-    recent pull requests.
-  - The live figures (`/api/live`) are the average share of health checks that passed over 7 days, in the hero, and
-    response time, deploys and CI jobs, in the homelab section.
-  - The section "I put AI to work, and I know when not to" quotes the cluster's live public figures (`/api/live`) and Nick's GitHub
-    (`/api/github`) word for word. Keyword search works at once. It also answers what a recruiter asks
-    first, from `src/data/site.ts`. An embedding model (`Xenova/bge-small-en-v1.5`) adds semantic search, in the browser
-    through Transformers.js. It loads when no keyword matches a question, or when the visitor turns it on.
-  - Where the browser has WebGPU, a language model (`Qwen3.5 0.8B`) can write the answer on the visitor's GPU from the
-    passages search found, which is retrieval-augmented generation (RAG). It downloads only when the visitor presses its
-    button.
-  - The `cluster-llm` feature flag turns on a language model on the cluster (`/api/chat`). `/api/flags` reports it as
-    `clusterLlm`, true only while the flag is on and the model answers. Open the site with `?preview=on` to become a
-    preview visitor, who can get flagged features before everyone else (remembered in that browser), and
-    `?preview=off` to stop.
+    is the page's one live figure (`/api/live`): the average share of health checks that passed over 7 days.
+  - The projects section tells three short stories, written in `src/data/site.ts` for a reader who isn't technical.
+    Where a story is technical, an engineer can open its source and how Nick did it.
+  - "What I can do" says in plain words what the homelab shows an employer. Then it lists Nick's skills, each with the
+    tools behind it, and links to the public dashboard.
+  - The section "I put AI to work, and I know when not to" says which jobs Nick gives to AI, to ordinary code and to
+    himself.
+  - "Quick answers" has the four questions that an employer asks first, answered in plain text from `src/data/site.ts`.
   - The contact form never sends Nick's email address to the page.
 - **Server** (`server/`): a static Go binary with the build embedded, which serves precompressed files.
   - It serves the site on `:8080`, and `/healthz` and Prometheus `/metrics` on `:9090`.
