@@ -71,65 +71,42 @@ export const ability = {
   ],
 };
 
-// How I work: the claim first, then where it shows. Each proof is on this page or in my repositories.
+// How I work, in the words of issue #30. How he learned and the first point are Nick's own account of himself
+// (2026-12-29), and PRODUCT.md says what they leave out. He approved the wording of the other two points, which are the
+// first story below: its public thread shows both.
 export const about = {
-  lede: "I'm self-taught: I learned by running my lab the way a team runs production.",
-  traits: [
+  lede: "I'm largely self-taught, out of curiosity and a love of open-source software: programs that anyone can use, study and improve. I learned most of what I know by running my own servers the way a company would.",
+  points: [
     {
-      title: "I measure before I brag.",
-      body: "This page's server answers in microseconds, and I check with Lighthouse that its first load stays under 350 kB.",
+      title: "I explain things until they make sense.",
+      body: "I've spent most of my working life in tech sales, customer service and troubleshooting, so I've had practice. Once, I was telling someone what it means when AI starts building new mathematical proofs on top of its own, and he went blank. So I tried again: the Industrial Revolution automated physical work, computers automated knowledge work, and this could automate research and discovery.",
+    },
+    {
+      title: "I fix the cause, not the symptom.",
+      body: "When a healthy server kept restarting, I traced it to the software responsible instead of just turning it back on.",
     },
     {
       title: "I take the better idea.",
-      body: "When a maintainer preferred another fix, I chose their approach over mine and wrote up the change, repository by repository.",
-    },
-    {
-      title: "I try new things early, behind a switch.",
-      body: "Each AI stage that changes code starts switched off. I turn it on one project at a time, once it has proved itself.",
-    },
-    {
-      title: "I automate in proportion.",
-      body: "My script will power-cycle a frozen server through its smart plug, but only after proving the machine will boot back up.",
+      body: "When that software's author preferred a different fix, I used theirs instead of mine.",
     },
   ],
 };
 
-// How I decide what a model may do, and what I do about where models go wrong. In Nick's words (2026-12-24), and as the
-// software factory in homelab-ops works: merge_gate.py, releases.py and Flux call no model; a red run's tests must fail
-// before another run writes the code (check-tests.sh); two fixes for one cause, then the work waits; a run takes one
-// issue, with its context gathered by a script; the agent has no GitHub credential; a one-way door is a draft for Nick.
+// How I use AI, in the words of issue #30, and as the software factory in homelab-ops works: merge_gate.py, releases.py
+// and Flux call no model; a change has to pass its tests before it merges; a one-way door is a draft for Nick.
 export const ai = {
-  lede: "Nobody has the rulebook for AI at work yet, so I'm writing mine: what a model may do, and how its work gets checked.",
-  split: [
+  rules: [
     {
-      title: "Code gets the jobs with one right answer",
-      body: "Merging, releasing and deploying follow fixed rules. A script does them the same way every time, with no model to pay for.",
+      title: "Jobs with one right answer go to ordinary code.",
+      body: "It does them the same way every time.",
     },
     {
-      title: "AI gets open-ended work that can be checked",
-      body: "Agents investigate tickets, write changes and review them. Code has to pass its tests before it merges.",
+      title: "AI gets work I can check.",
+      body: "Its work has to pass tests before it's used.",
     },
     {
-      title: "I keep what can't be undone",
-      body: "A change that could lose data or open something to the internet waits for me to read it.",
-    },
-  ],
-  limits: [
-    {
-      title: "Models agree too easily.",
-      body: "One agent writes the tests and another writes the code. A script first proves that each test fails without it.",
-    },
-    {
-      title: "They don't know when to stop.",
-      body: "After two tries at the same problem, the agent stops and the work waits for me.",
-    },
-    {
-      title: "They wander off task.",
-      body: "Each run gets one ticket. A script gathers what that ticket needs before the model starts.",
-    },
-    {
-      title: "They can be talked into things.",
-      body: "My unattended agents never hold a GitHub login. A script checks their work, then pushes it.",
+      title: "I keep what can't be undone.",
+      body: "Anything that could lose data or open a system to the internet waits for me.",
     },
   ],
   offer: {

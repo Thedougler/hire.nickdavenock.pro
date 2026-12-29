@@ -12,8 +12,8 @@ served from his homelab's Kubernetes cluster.
     Where a story is technical, an engineer can open its source and how Nick did it.
   - "What I can do" says in plain words what the homelab shows an employer. Then it lists Nick's skills, each with the
     tools behind it, and links to the public dashboard.
-  - The section "I put AI to work, and I know when not to" says which jobs Nick gives to AI, to ordinary code and to
-    himself.
+  - "How I work" says how Nick learned, how he works with people and problems, and which jobs he gives to ordinary code,
+    to AI and to himself.
   - "Quick answers" has the four questions that an employer asks first, answered in plain text from `src/data/site.ts`.
   - The contact form never sends Nick's email address to the page.
 - **Server** (`server/`): a static Go binary with the build embedded, which serves precompressed files.
