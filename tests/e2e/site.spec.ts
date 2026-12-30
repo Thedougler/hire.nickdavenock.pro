@@ -100,6 +100,7 @@ test("on a phone the first screen holds the summary and both calls to action", a
   const work = hero.getByRole("link", { name: "See my work" });
   await expect(work).toBeInViewport({ ratio: 1 });
   await expect(work).toHaveAttribute("href", "#work");
+  await expect(hero.getByRole("link", { name: "hire@nickdavenock.pro" })).toBeInViewport({ ratio: 1 });
 });
 
 test("the hero shows one live figure", async ({ page }) => {
@@ -159,6 +160,21 @@ test.describe("with JavaScript disabled", () => {
     for (const answer of await answers.all()) await expect(answer).toBeVisible();
     await expect(page.locator("section:has(+ #contact)")).toHaveAccessibleName("Quick answers");
   });
+
+  test("the email address is a link and selectable text, on the first screen and beside the form", async ({ page }) => {
+    await page.goto("/");
+    for (const section of ["#top", "#contact"]) {
+      const address = page.locator(section).getByRole("link", { name: "hire@nickdavenock.pro", exact: true });
+      if (section === "#contact") await page.locator("#contact").scrollIntoViewIfNeeded();
+      await expect(address).toBeInViewport({ ratio: 1 });
+      await expect(address).toHaveAttribute("href", "mailto:hire@nickdavenock.pro");
+      const selected = await address.evaluate((link) => {
+        getSelection()!.selectAllChildren(link);
+        return getSelection()!.toString();
+      });
+      expect(selected).toBe("hire@nickdavenock.pro");
+    }
+  });
 });
 
 test("the page has no question box, and asks nothing of a model, GitHub or the request trace", async ({ page }) => {
@@ -205,7 +221,9 @@ test("a failed send keeps the message, keeps focus and can be retried", async ({
   await expect(submit).toBeFocused();
   await page.keyboard.press("Enter");
   const status = form.getByRole("status");
-  await expect(status).toHaveText("Your message didn't send. Please try again in a few minutes.");
+  await expect(status).toHaveText(
+    "Your message didn't send. Please try again in a few minutes. You can also email me at hire@nickdavenock.pro.",
+  );
   await expect(submit).toBeFocused();
   await expect(form.getByLabel("Your name")).toHaveValue("Ada Lovelace");
   await expect(form.getByLabel("Your email")).toHaveValue("ada@example.com");
@@ -230,7 +248,10 @@ test("without JavaScript a failed send shows the filled-in form and can be retri
     await form.getByRole("button", { name: "Send message" }).click();
     expect(page.url()).not.toMatch(/\/sent\/?$/);
     const alert = page.getByRole("alert");
-    await expect(alert).toHaveText("Your message didn't send. Please try again in a few minutes.");
+    await expect(alert).toHaveText(
+      "Your message didn't send. Please try again in a few minutes. You can also email me at hire@nickdavenock.pro.",
+    );
+    await expect(alert.getByRole("link")).toHaveAttribute("href", "mailto:hire@nickdavenock.pro");
     await expect(page.getByLabel("Your name")).toHaveValue("Ada Lovelace");
     await expect(page.getByLabel("Your email")).toHaveValue("ada@example.com");
     await expect(page.getByLabel("Message")).toHaveValue("We have a platform engineering role. simulate relay failure");

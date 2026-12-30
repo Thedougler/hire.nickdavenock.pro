@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -71,7 +72,7 @@ func TestStaticServing(t *testing.T) {
 		name, path, enc, wantBody, wantEnc, wantCache string
 		wantStatus                                    int
 	}{
-		{"index identity", "/", "", "<title>Nick Davenock</title>", "", "public, max-age=0, must-revalidate", 200},
+		{"index identity", "/", "", "<title>Nick Davenock</title>", "", "public, max-age=0, must-revalidate, no-transform", 200},
 		{"index brotli preferred", "/", "gzip, deflate, br", "BR", "br", "", 200},
 		{"index gzip", "/", "gzip", "GZ", "gzip", "", 200},
 		{"brotli refused with q=0", "/", "br;q=0, gzip", "GZ", "gzip", "", 200},
@@ -482,7 +483,8 @@ func TestDrainRefusesNewRequestsEverywhereWhileOneFinishes(t *testing.T) {
 }
 
 func TestContactDeliveryFailureIsReported(t *testing.T) {
-	const failure = "Your message didn't send. Please try again in a few minutes."
+	const failure = "Your message didn't send. Please try again in a few minutes. You can also email me at hire@nickdavenock.pro."
+	const failureOnPage = `Your message didn't send. Please try again in a few minutes. You can also email me at <a href="mailto:hire@nickdavenock.pro">hire@nickdavenock.pro</a>.`
 	// Accepts each message and never answers: it says when it has read one, then when the client has hung up.
 	received, hungUp := make(chan struct{}), make(chan struct{}, 2)
 	silent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -540,8 +542,12 @@ func TestContactDeliveryFailureIsReported(t *testing.T) {
 			if rec.Code != http.StatusServiceUnavailable || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") || rec.Header().Get("Location") != "" {
 				t.Fatalf("form: %d %q %s", rec.Code, rec.Header().Get("Content-Type"), rec.Header().Get("Location"))
 			}
-			if !strings.Contains(page, `role="alert"`) || !strings.Contains(html.UnescapeString(page), failure) {
+			if !strings.Contains(page, `role="alert"`) || !strings.Contains(html.UnescapeString(page), failureOnPage) {
 				t.Errorf("form page lacks the alert: %s", page)
+			}
+			// Without no-transform, Cloudflare replaces the address with "[email protected]" until a script decodes it.
+			if got := rec.Header().Get("Cache-Control"); got != "no-store, no-transform" {
+				t.Errorf("form page cache %q", got)
 			}
 			for _, v := range []string{html.EscapeString(in.Name), html.EscapeString(in.Message)} {
 				if !strings.Contains(page, v) {
@@ -631,8 +637,58 @@ func TestContactLogsNoPersonalData(t *testing.T) {
 	}
 }
 
+// A visitor whose message is refused for any reason can still write to Nick.
+func TestContactRefusalsGiveTheAddress(t *testing.T) {
+	ok := contactInput{Name: "Ada", Email: "ada@example.com", Message: "Hello there, friend."}
+	now := time.Now()
+	invalid, tooFast := ok, ok
+	invalid.Message = "short"
+	tooFast.Started = now.UnixMilli()
+	encode := func(in contactInput) (asJSON, asForm string) {
+		body, _ := json.Marshal(in)
+		return string(body), url.Values{"name": {in.Name}, "email": {in.Email}, "message": {in.Message}, "started": {strconv.FormatInt(in.Started, 10)}}.Encode()
+	}
+	cases := []struct {
+		name       string
+		in         contactInput
+		broken     bool
+		sentBefore int
+		wantStatus int
+	}{
+		{name: "invalid", in: invalid, wantStatus: http.StatusUnprocessableEntity},
+		{name: "too fast", in: tooFast, wantStatus: http.StatusUnprocessableEntity},
+		{name: "unreadable", broken: true, wantStatus: http.StatusBadRequest},
+		{name: "rate limited", in: ok, sentBefore: 3, wantStatus: http.StatusTooManyRequests},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			am := newFakeAlertmanager(t, false)
+			a := newTestApp(t, config{alertmanagerURL: am.URL})
+			a.contact.now = func() time.Time { return now } // so that "too fast" stays too fast on a slow machine
+			h := a.siteHandler()
+			for range tc.sentBefore {
+				postJSON(h, ok, "198.51.100.50")
+			}
+			asJSON, asForm := encode(tc.in)
+			if tc.broken {
+				asJSON, asForm = "{", "name=%zz"
+			}
+			for contentType, body := range map[string]string{"application/json": asJSON, "application/x-www-form-urlencoded": asForm} {
+				req := httptest.NewRequest(http.MethodPost, "/api/contact", strings.NewReader(body))
+				req.Header.Set("Content-Type", contentType)
+				req.Header.Set("Cf-Connecting-Ip", "198.51.100.50")
+				rec := httptest.NewRecorder()
+				h.ServeHTTP(rec, req)
+				if rec.Code != tc.wantStatus || !strings.Contains(rec.Body.String(), "You can also email me at") || !strings.Contains(rec.Body.String(), "hire@nickdavenock.pro") {
+					t.Errorf("%s: %d %s", contentType, rec.Code, rec.Body.String())
+				}
+			}
+		})
+	}
+}
+
 func TestContactTooFastIsAskedToRetry(t *testing.T) {
-	const tooFast = "Give the form a moment, then send your message again."
+	const tooFast = "Give the form a moment, then send your message again. You can also email me at hire@nickdavenock.pro."
 	am := newFakeAlertmanager(t, false)
 	a := newTestApp(t, config{alertmanagerURL: am.URL})
 	h := a.siteHandler()
@@ -686,6 +742,20 @@ func TestContactFormPostRedirects(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/sent/" || am.got.Load() != 1 {
 		t.Fatalf("%d %s, deliveries %d", rec.Code, rec.Header().Get("Location"), am.got.Load())
+	}
+}
+
+// Without JavaScript a browser URL-encodes the form, so each of these characters takes nine bytes.
+func TestContactFormPostTakesTheLongestMessageInAnyScript(t *testing.T) {
+	am := newFakeAlertmanager(t, false)
+	h := newTestApp(t, config{alertmanagerURL: am.URL}).siteHandler()
+	form := url.Values{"name": {strings.Repeat("名", 120)}, "email": {"ada@example.com"}, "message": {strings.Repeat("語", 4000)}}
+	req := httptest.NewRequest(http.MethodPost, "/api/contact", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther || am.got.Load() != 1 {
+		t.Fatalf("status %d, deliveries %d", rec.Code, am.got.Load())
 	}
 }
 

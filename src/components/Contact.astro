@@ -1,5 +1,5 @@
 ---
-import { person } from "../data/site";
+import { email, person } from "../data/site";
 ---
 
 <!-- The page ends as it begins, on the navy band, so the way to reach me stands out from everything between. -->
@@ -8,7 +8,8 @@ import { person } from "../data/site";
     <h2 id="contact-title">Tell me about the role, or the problem</h2>
     <p class="lede">
       I'm on {person.place}: {person.clock}. I'm available
-      {person.availability[0].toLowerCase() + person.availability.slice(1)}.
+      {person.availability[0].toLowerCase() + person.availability.slice(1)}. You can also email me at
+      <a class="address" href={`mailto:${email}`}>{email}</a>.
     </p>
 
     <form class="form" method="post" action="/api/contact" data-contact data-reveal novalidate>
@@ -45,6 +46,11 @@ import { person } from "../data/site";
   .contact {
     margin-top: var(--space-xl);
     padding-bottom: var(--space-xl);
+  }
+  /* The way to reach me when the form isn't: white on the band, tall enough to press, and never broken over two lines. */
+  .address {
+    display: inline-block;
+    color: var(--ink);
   }
   /* On a wide screen the form stands beside the heading, so a jump here shows both. */
   @media (min-width: 60rem) {

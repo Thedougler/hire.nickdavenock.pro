@@ -15,7 +15,8 @@ served from his homelab's Kubernetes cluster.
   - "How I work" says how Nick learned, how he works with people and problems, and which jobs he gives to ordinary code,
     to AI and to himself.
   - "Quick answers" has the four questions that an employer asks first, answered in plain text from `src/data/site.ts`.
-  - The contact form never sends Nick's email address to the page.
+  - The hero and the contact section show `hire@nickdavenock.pro`, and so does each error about a message that didn't send.
+    The inbox that it forwards to never appears on the page or in this repository.
 - **Server** (`server/`): a static Go binary with the build embedded, which serves precompressed files.
   - It serves the site on `:8080`, and `/healthz` and Prometheus `/metrics` on `:9090`.
   - `/api/live` reads only the approved showcase series from Prometheus, one series per query.

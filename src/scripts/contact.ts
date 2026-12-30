@@ -1,9 +1,13 @@
 // The contact form. Without JavaScript it posts as a normal form and the server answers with a page; with it, the
 // form validates in place and posts JSON, so a visitor never leaves the page.
+import { email } from "../data/site";
+
 export type ContactInput = { name: string; email: string; message: string; website: string; started: number };
 export type Problem = { field: "name" | "email" | "message"; message: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// How every error about a message that wasn't sent ends. The server's own errors already do (server/contact.go).
+const INSTEAD = `You can also email me at ${email}.`;
 
 export function validate(input: ContactInput): Problem[] {
   const problems: Problem[] = [];
@@ -84,10 +88,13 @@ export function initContact(form: HTMLFormElement): void {
         started.value = String(Date.now());
         say("Thanks, your message is on its way. I'll reply by email.", "ok");
       } else {
-        say(body.message ?? "Your message didn't send. Please try again in a few minutes.", "error");
+        say(body.message ?? `Your message didn't send. Please try again in a few minutes. ${INSTEAD}`, "error");
       }
     } catch {
-      say("The message didn't send because the connection dropped. Check your connection and try again.", "error");
+      say(
+        `The message didn't send because the connection dropped. Check your connection and try again. ${INSTEAD}`,
+        "error",
+      );
     } finally {
       button.removeAttribute("aria-disabled");
     }

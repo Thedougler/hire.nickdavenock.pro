@@ -20,6 +20,10 @@ export const person = {
   showcase: "https://mylab.nickdavenock.pro/",
 };
 
+// The address employers can write to. The server's form errors give the same one (contactEmail in server/contact.go). It
+// stands apart from `person` so that the contact form's script carries nothing else from this file.
+export const email = "hire@nickdavenock.pro";
+
 // What I can do, in the words of issue #29. Nick approved the opening and the four benefits. Each benefit and skill is
 // running in homelab-ops. Sources for the benefits: docs/services/node-remediation.md, Flagger's canaries,
 // Alertmanager's routes, and the Rego and Kyverno policies. The skills are in the order sysadmin postings ask for them

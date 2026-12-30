@@ -100,7 +100,10 @@ func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case a.immutable:
 		h.Set("Cache-Control", "public, max-age=31536000, immutable")
 	case strings.HasPrefix(a.contentType, "text/html"):
-		h.Set("Cache-Control", "public, max-age=0, must-revalidate")
+		// no-transform keeps Cloudflare's Email Address Obfuscation, which is on for this zone, out of the page. It would
+		// replace the address with "[email protected]" until a script decodes it, so not at all without JavaScript.
+		// Cloudflare docs: waf/tools/scrape-shield/email-address-obfuscation, "Troubleshoot"
+		h.Set("Cache-Control", "public, max-age=0, must-revalidate, no-transform")
 	default:
 		h.Set("Cache-Control", "public, max-age=3600")
 	}

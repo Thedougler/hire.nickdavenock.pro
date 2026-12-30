@@ -21,10 +21,9 @@ import (
 )
 
 // The contact form delivers through the homelab's existing alert path: the message becomes a short-lived alert in
-// Alertmanager, whose `portfolio-contact` route sends it to Nick's phone. No mail server, no new credential, and his
-// address never appears on the site. The visitor is told it was sent only once Alertmanager has accepted it; otherwise
-// they keep what they wrote and are asked to try again. What they wrote goes to the relay and back to them, never to
-// the log.
+// Alertmanager, whose `portfolio-contact` route sends it to Nick's phone. No mail server and no new credential. The
+// visitor is told it was sent only once Alertmanager has accepted it; otherwise they keep what they wrote and get the
+// reason and an address to write to instead. What they wrote goes to the relay and back to them, never to the log.
 
 // What the visitor reads. A bot caught by the honeypot gets contactSent too, so it can't tell it was caught.
 const (
@@ -32,6 +31,19 @@ const (
 	contactFailed  = "Your message didn't send. Please try again in a few minutes."
 	contactTooFast = "Give the form a moment, then send your message again."
 )
+
+// Every answer that isn't "sent" ends with the address, so that a broken form never leaves a visitor without a way to
+// reach Nick. The page shows the same one (`email` in src/data/site.ts). The inbox it forwards to never appears here.
+const (
+	contactEmail   = "hire@nickdavenock.pro"
+	contactInstead = "You can also email me at "
+)
+
+// maxContactBody holds the longest message the form accepts. The form's maxlength counts UTF-16 units, and a form post
+// URL-encodes each one in up to nine bytes, so the fields' limits (120, 254 and 4,000) come to about 39 kB. A body over
+// the cap can't be read, so it can't be given back to the visitor either.
+// HTML standard, "Limiting user input length: the maxlength attribute"
+const maxContactBody = 48 << 10
 
 // minFillTime is how long a person takes, at the least, to fill the form in, even with autofill.
 const minFillTime = 2500 * time.Millisecond
@@ -94,7 +106,7 @@ func (a *app) handleContact(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *contactRelay) serve(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
+	r.Body = http.MaxBytesReader(w, r.Body, maxContactBody)
 	in, isForm, err := decodeContact(r)
 	respond := func(status int, message string) {
 		if isForm {
@@ -104,6 +116,9 @@ func (c *contactRelay) serve(w http.ResponseWriter, r *http.Request) {
 			}
 			c.writeFormPage(w, status, message, in)
 			return
+		}
+		if status != http.StatusOK {
+			message += " " + contactInstead + contactEmail + "."
 		}
 		writeJSON(w, status, map[string]string{"message": message})
 	}
@@ -165,7 +180,7 @@ var contactPage = template.Must(template.New("contact").Parse(`<!doctype html>
         <div class="wrap">
           <h1 id="contact-title" style="font-size: var(--step-3); letter-spacing: -0.03em; margin-bottom: var(--space-l)">Tell me about the role, or the problem</h1>
           <form class="form" method="post" action="/api/contact" novalidate>
-            <p class="full status" role="alert" data-kind="error" tabindex="-1" autofocus>{{.Problem}}</p>
+            <p class="full status" role="alert" data-kind="error" tabindex="-1" autofocus>{{.Problem}} {{.Instead}}<a href="mailto:{{.Email}}">{{.Email}}</a>.</p>
             <div class="field">
               <label for="c-name">Your name</label>
               <input id="c-name" name="name" autocomplete="name" required maxlength="120" value="{{.In.Name}}">
@@ -197,13 +212,13 @@ var contactPage = template.Must(template.New("contact").Parse(`<!doctype html>
 
 func (c *contactRelay) writeFormPage(w http.ResponseWriter, status int, problem string, in contactInput) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store") // it holds what the visitor wrote
+	w.Header().Set("Cache-Control", "no-store, no-transform") // it holds what the visitor wrote, and an address (no-transform: see static.go)
 	w.WriteHeader(status)
 	_ = contactPage.Execute(w, struct {
-		Styles  template.HTML
-		Problem string
-		In      contactInput
-	}{c.styles, problem, in})
+		Styles                  template.HTML
+		Problem, Instead, Email string
+		In                      contactInput
+	}{c.styles, problem, contactInstead, contactEmail, in})
 }
 
 var styleElement = regexp.MustCompile(`(?s)<style[^>]*>.*?</style>`)

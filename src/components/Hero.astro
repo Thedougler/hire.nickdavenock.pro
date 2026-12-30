@@ -1,5 +1,5 @@
 ---
-import { person } from "../data/site";
+import { email, person } from "../data/site";
 ---
 
 <!-- The top of a résumé on a navy band: name, role, what a recruiter filters by, what I do for an employer, and how to
@@ -18,6 +18,7 @@ import { person } from "../data/site";
       <div class="actions">
         <a class="button primary" href="#contact">Tell me about the role</a>
         <a class="button" href="#work">See my work</a>
+        <a class="tap" href={`mailto:${email}`}>{email}</a>
       </div>
     </div>
 
@@ -75,7 +76,8 @@ import { person } from "../data/site";
   .actions {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-xs);
+    align-items: center;
+    gap: var(--space-xs) var(--space-s);
     margin-top: var(--space-m);
   }
 
