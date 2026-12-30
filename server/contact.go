@@ -185,7 +185,7 @@ var contactPage = template.Must(template.New("contact").Parse(`<!doctype html>
             {{if .In.Started}}<input type="hidden" name="started" value="{{.In.Started}}">{{end}}
             <div class="full submit">
               <button class="button primary" type="submit">Send message</button>
-              <a href="/">Back to the home page</a>
+              <a class="tap" href="/">Back to the home page</a>
             </div>
           </form>
         </div>

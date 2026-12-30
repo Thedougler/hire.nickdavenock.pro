@@ -41,16 +41,22 @@ test("security headers are set", async ({ page }) => {
   expect(h["cross-origin-opener-policy"]).toBe("same-origin");
 });
 
-test("no serious accessibility problems", async ({ page }) => {
-  // The live figure fades in; mid-fade text has less contrast than it settles at, so check the settled page.
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await open(page);
-  await loaded(page);
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
-});
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`no serious accessibility problems in ${colorScheme}, with the contact form's errors showing`, async ({
+    page,
+  }) => {
+    // The live figure fades in; mid-fade text has less contrast than it settles at, so check the settled page.
+    await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
+    await open(page);
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(page.getByText("Enter your name.")).toBeVisible();
+    await loaded(page);
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+  });
+}
 
 test("blocks settle in as they come into view, and nothing on screen at load waits", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -72,12 +78,15 @@ test("with reduced motion, nothing is hidden for a reveal", async ({ page }) => 
   await expect(page.locator("#contact-title")).toHaveCSS("opacity", "1");
 });
 
-test("nothing overflows sideways", async ({ page }) => {
+test("nothing overflows sideways, down to 320 px wide", async ({ page }) => {
   await open(page);
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
+  for (const { width, height } of [page.viewportSize()!, { width: 320, height: 640 }]) {
+    await page.setViewportSize({ width, height });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, `at ${width}`).toBeLessThanOrEqual(0);
+  }
 });
 
 test("on a phone the first screen holds the summary and both calls to action", async ({ page }) => {
@@ -121,7 +130,7 @@ test("a jump to a section lands on text that already shows", async ({ page }) =>
   await open(page);
   await expect(page.locator("html")).toHaveAttribute("data-motion", "");
   await expect(page.locator("#skills-title")).toHaveCSS("opacity", "0");
-  await page.getByRole("navigation").getByRole("link", { name: "Skills" }).click();
+  await page.getByRole("navigation").getByRole("link", { name: "What I do" }).click();
   await expect(
     page.locator(":is(section > .wrap > h2, [data-reveal], [data-reveal-children] > *):not([data-shown])"),
   ).toHaveCount(0);
@@ -225,6 +234,8 @@ test("without JavaScript a failed send shows the filled-in form and can be retri
     await expect(page.getByLabel("Your name")).toHaveValue("Ada Lovelace");
     await expect(page.getByLabel("Your email")).toHaveValue("ada@example.com");
     await expect(page.getByLabel("Message")).toHaveValue("We have a platform engineering role. simulate relay failure");
+    const home = await page.getByRole("link", { name: "Back to the home page" }).boundingBox();
+    expect(home!.height).toBeGreaterThanOrEqual(24);
     await page.getByLabel("Message").fill("We have a platform engineering role you'd be great for.");
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page).toHaveURL(/\/sent\/?$/);

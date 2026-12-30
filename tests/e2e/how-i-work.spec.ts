@@ -44,8 +44,7 @@ test.describe("with JavaScript disabled", () => {
     await open(page);
     await expect(page.getByRole("heading", { name: /I put AI to work|Where models go wrong/ })).toHaveCount(0);
     expect((await page.content()).match(/self-taught/gi)).toHaveLength(1);
-    // The menu's AI link lands on the part of the section that is about AI.
-    await expect(page.getByRole("navigation").getByRole("link", { name: "AI" })).toHaveAttribute("href", "#ai");
+    // Links shared while the menu had an AI item still land on the part of the section that is about AI.
     await expect(page.locator("#ai")).toHaveText("How I use AI");
   });
 });

@@ -3,17 +3,20 @@ import { howFacts, person, stories } from "../data/site";
 ---
 
 <!-- Three stories from site.ts, complete in the HTML. The title and the result tell each one to an employer; an engineer
-     finds the links to its source and, unfolded, how it was done. -->
+     finds the links to its source and, unfolded, how it was done. The first story leads across the whole width, and the
+     other two share the row under it. -->
 <section id="work" aria-labelledby="work-title">
   <div class="wrap">
     <h2 id="work-title">Projects</h2>
-    <div data-reveal-children>
+    <div class="stories" data-reveal-children>
       {stories.map((s) => <article aria-labelledby={`story-${s.id}`}>
         <h3 id={`story-${s.id}`}>{s.title}</h3>
-        <p class="result">{s.result}</p>
-        {s.links && <ul class="links">
-          {s.links.map((l) => <li><a class="tap" href={l.url}>{l.text}</a></li>)}
-        </ul>}
+        <div>
+          <p class="result">{s.result}</p>
+          {s.links && <ul class="links">
+            {s.links.map((l) => <li><a class="tap" href={l.url}>{l.text}</a></li>)}
+          </ul>}
+        </div>
         {s.how && <details class="how">
           <summary>
             <span class="toggle" aria-hidden="true"></span>
@@ -41,16 +44,43 @@ import { howFacts, person, stories } from "../data/site";
 <style>
   article {
     border-top: 1px solid var(--line);
-    padding-block: var(--space-l);
+    padding-block: var(--space-m);
   }
-  /* The first story leads. */
-  article:first-child h3 {
+  h3 {
     font-size: var(--step-2);
     letter-spacing: -0.02em;
   }
   .result {
     margin-top: var(--space-s);
     max-width: 62ch;
+  }
+  @media (min-width: 52rem) {
+    .stories {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--space-l);
+    }
+    article {
+      padding-block: var(--space-l);
+    }
+    /* The first story leads: a larger title, with its result beside it. */
+    article:first-child {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: subgrid;
+    }
+    article:first-child h3 {
+      font-size: var(--step-3);
+      letter-spacing: -0.03em;
+    }
+    article:first-child .result {
+      margin-top: 0;
+      font-size: var(--step-1);
+      line-height: 1.45;
+    }
+    article:first-child .how {
+      grid-column: 1 / -1;
+    }
   }
   .links {
     display: flex;
@@ -76,22 +106,13 @@ import { howFacts, person, stories } from "../data/site";
   .how summary::-webkit-details-marker {
     display: none;
   }
+  /* As many columns as the story has room for: three across the whole width, one in half of it. */
   .facts,
   .steps {
     display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
     gap: var(--space-m) var(--space-l);
     margin: var(--space-m) 0 0;
-  }
-  @media (min-width: 40rem) {
-    .facts {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @media (min-width: 62rem) {
-    .facts,
-    .steps {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
   }
   .facts dt,
   .steps h4 {

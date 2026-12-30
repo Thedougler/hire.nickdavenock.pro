@@ -7,9 +7,9 @@ import { person } from "../data/site";
     <a class="wordmark" href="#top">{person.name}</a>
     <nav aria-label="Site">
       <ul>
-        <li><a href="#work">Projects</a></li>
-        <li><a href="#skills">Skills</a></li>
-        <li><a href="#ai">AI</a></li>
+        <li><a href="#work">Work</a></li>
+        <li><a href="#skills">What I do</a></li>
+        <li><a href="#about">How I work</a></li>
         <li><a href="#contact">Contact</a></li>
       </ul>
     </nav>
@@ -73,10 +73,17 @@ import { person } from "../data/site";
   nav a:hover {
     color: var(--ink);
   }
-  /* The narrowest screens drop the link to "How I use AI", so the others keep one line beside the name. */
-  @media (max-width: 22.5rem) {
-    nav li:nth-child(3) {
+  /* A phone has no room for the name beside four links, so the menu takes the bar's whole width. */
+  @media (max-width: 30rem) {
+    .wordmark {
       display: none;
+    }
+    nav {
+      flex: 1;
+    }
+    ul {
+      justify-content: space-between;
+      margin-left: -0.4rem;
     }
   }
 </style>

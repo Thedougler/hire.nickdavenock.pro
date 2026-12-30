@@ -2,8 +2,9 @@
 import { person } from "../data/site";
 ---
 
-<section id="contact" aria-labelledby="contact-title">
-  <div class="wrap contact">
+<!-- The page ends as it begins, on the navy band, so the way to reach me stands out from everything between. -->
+<section class="contact band" id="contact" aria-labelledby="contact-title">
+  <div class="wrap">
     <h2 id="contact-title">Tell me about the role, or the problem</h2>
     <p class="lede">
       I'm on {person.place}: {person.clock}. I'm available
@@ -42,7 +43,20 @@ import { person } from "../data/site";
 <style>
   /* The form's own styles are in global.css, because the server's page for a failed send uses them too. */
   .contact {
+    margin-top: var(--space-xl);
     padding-bottom: var(--space-xl);
+  }
+  /* On a wide screen the form stands beside the heading, so a jump here shows both. */
+  @media (min-width: 60rem) {
+    .wrap {
+      display: grid;
+      grid-template: auto 1fr / minmax(0, 2fr) minmax(0, 3fr);
+      column-gap: var(--space-xl);
+    }
+    .form {
+      grid-area: 1 / 2 / span 2;
+      max-width: none;
+    }
   }
 </style>
 

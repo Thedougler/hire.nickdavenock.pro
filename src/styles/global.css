@@ -1,6 +1,6 @@
-/* Tokens (DESIGN.md says how to use them). Blue is the page's one accent: the band at the top, the main button, links and
-   focus. Green and amber only ever mean live activity, borrowed from a switch port's LEDs: green is a link that's up,
-   amber is work in progress. Red is an error. Light by default, dark when the visitor's system is. */
+/* Tokens (DESIGN.md says how to use them). Blue is the page's one accent: the bands at the top and the bottom, the main
+   button, links and focus. Green and amber only ever mean live activity, borrowed from a switch port's LEDs: green is a
+   link that's up, amber is work in progress. Red is an error. Light by default, dark when the visitor's system is. */
 :root {
   color-scheme: light dark;
   --bg: #fcfcfd;
@@ -19,8 +19,8 @@
 
   --font: "Mona Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* A modular scale (about 1.25) on a fluid base: 16px on phones to 18px on wide screens. */
-  --step--1: clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem);
+  /* A modular scale (about 1.25) on a fluid base: 16px on phones to 18px on wide screens. No text is under 14px. */
+  --step--1: clamp(0.875rem, 0.85rem + 0.1vw, 0.9375rem);
   --step-0: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
   --step-1: clamp(1.1875rem, 1.12rem + 0.35vw, 1.375rem);
   --step-2: clamp(1.5rem, 1.38rem + 0.6vw, 1.875rem);
@@ -57,18 +57,23 @@
   }
 }
 
-/* The navy band (header and hero), the same in light and dark: it sets the tokens again for a dark blue ground, so
-   everything inside follows. */
+/* The navy band (header, hero and contact), the same in light and dark: it sets the tokens again for a dark blue ground,
+   so everything inside follows. The caret and what the browser draws itself, such as a scrollbar, need telling. */
 .band {
+  color-scheme: dark;
+  caret-color: var(--accent);
   --bg: var(--navy);
+  --raise: #203c86;
   --ink: #ffffff;
   --muted: #d3dcf5;
   --line: #7f95d1;
   --faint: #7f95d1;
+  --field: #7f95d1; /* 3.4:1 or more on --bg and --raise */
   --accent: #ffffff;
   --on-accent: #14307a;
   --up: #3ccf8e;
   --activity: #f5a524;
+  --danger: #ff8b7e;
   background: var(--bg);
   color: var(--ink);
 }
@@ -94,6 +99,11 @@ html {
     transition-duration: 1ms !important;
     animation-delay: 0ms !important;
     transition-delay: 0ms !important;
+  }
+  /* What a `details` unfolds. `*` doesn't match it, and in the list above a browser that doesn't know it would drop the
+     whole rule. */
+  ::details-content {
+    transition-duration: 1ms !important;
   }
 }
 
@@ -184,6 +194,9 @@ a:hover {
 section {
   padding-block: var(--space-xl) 0;
   scroll-margin-top: 3rem;
+}
+#main {
+  scroll-margin-top: 3.25rem; /* the skip link lands clear of the sticky header */
 }
 :is(h3, article)[id] {
   scroll-margin-top: 5rem; /* clear of the sticky header */
