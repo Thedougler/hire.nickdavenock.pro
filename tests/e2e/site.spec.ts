@@ -44,6 +44,28 @@ test("security headers are set", async ({ page }) => {
   expect(h["cross-origin-opener-policy"]).toBe("same-origin");
 });
 
+test("a shared link has a preview card, and its image is the size the page says", async ({ page, request }) => {
+  await open(page);
+  const tag = (property: string) => page.locator(`meta[property="${property}"]`);
+  // Sites that show the card don't resolve a relative address, so the image's is absolute.
+  await expect(tag("og:image")).toHaveAttribute("content", "https://hire.nickdavenock.pro/og.png");
+  await expect(tag("og:image:width")).toHaveAttribute("content", "1200");
+  await expect(tag("og:image:height")).toHaveAttribute("content", "630");
+  await expect(tag("og:image:alt")).toHaveAttribute("content", /^Nick Davenock\. Systems and infrastructure engineer/);
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
+
+  const image = await request.get("/og.png");
+  expect([image.status(), image.headers()["content-type"]]).toEqual([200, "image/png"]);
+  // `decode` rejects a damaged image, whose header alone would still give the right size.
+  const size = await page.evaluate(async () => {
+    const card = new Image();
+    card.src = "/og.png";
+    await card.decode();
+    return [card.naturalWidth, card.naturalHeight];
+  });
+  expect(size).toEqual([1200, 630]);
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   test(`no serious accessibility problems in ${colorScheme}, with the contact form's errors showing`, async ({
     page,
