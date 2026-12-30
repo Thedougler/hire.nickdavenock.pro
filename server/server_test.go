@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"html"
 	"io"
 	"log/slog"
@@ -261,6 +262,15 @@ func postJSON(h http.Handler, body any, ip string) *httptest.ResponseRecorder {
 	return rec
 }
 
+// postForm posts as a browser without JavaScript does.
+func postForm(h http.Handler, form url.Values) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/api/contact", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
 func TestContactDelivers(t *testing.T) {
 	am := newFakeAlertmanager(t, false)
 	a := newTestApp(t, config{alertmanagerURL: am.URL + "/"})
@@ -277,11 +287,63 @@ func TestContactDelivers(t *testing.T) {
 	if !strings.Contains(alert.Annotations["summary"], "Ada Lovelace <ada@example.com>") || alert.Annotations["description"] != "We have a platform role." {
 		t.Errorf("annotations %v", alert.Annotations)
 	}
+	if n := len(am.last.Load().([]amAlert)); n != 1 || strings.Contains(alert.Annotations["summary"], "part") {
+		t.Errorf("a short message came as %d notifications, the first titled %q", n, alert.Annotations["summary"])
+	}
 	if !alert.EndsAt.After(alert.StartsAt) {
 		t.Error("alert must expire")
 	}
 	if got := testutil.ToFloat64(a.metrics.contact.WithLabelValues("sent")); got != 1 {
 		t.Errorf("sent counter %v", got)
+	}
+}
+
+// ntfyMessage is the text that ntfy makes of one contact alert, with timestamps of the greatest length.
+// Context7: /binwiederhier/ntfy, "alertmanager template" (server/templates/alertmanager.yml)
+func ntfyMessage(a amAlert) string {
+	const at = "2026-12-30T05:00:00.123456789Z"
+	return "Status: Firing\nReceiver: ntfy-contact\nAlert: " + a.Labels["alertname"] + "\nInstance: <no value>\nSeverity: " + a.Labels["severity"] +
+		"\nStarts at: " + at + "\nEnds at: " + at + "\nSummary: " + a.Annotations["summary"] + "\nDescription: " + a.Annotations["description"] + "\nSource: \n\n"
+}
+
+// ntfy refuses a message over 4,096 bytes, and by then the visitor has read "Message sent."
+func TestContactDeliversTheLongestMessageWhole(t *testing.T) {
+	longest := func(s string) string { return string([]rune(strings.Repeat(s, 4000))[:3999]) + "." }
+	for name, message := range map[string]string{
+		"words":              longest("We need someone to look after our servers. "),
+		"paragraphs":         longest("Dear Nick,\n\nWe have a role.\n"),
+		"one unbroken word":  longest("x"),
+		"three-byte letters": longest("語"),
+		"four-byte letters":  longest("🙂"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			am := newFakeAlertmanager(t, false)
+			h := newTestApp(t, config{alertmanagerURL: am.URL}).siteHandler()
+			in := contactInput{Name: strings.Repeat("🙂", 120), Email: strings.Repeat("a", 242) + "@example.com", Message: message}
+			if rec := postJSON(h, in, "198.51.100.1"); rec.Code != http.StatusOK || am.got.Load() != 1 {
+				t.Fatalf("status %d %s, deliveries %d", rec.Code, rec.Body, am.got.Load())
+			}
+			alerts := am.last.Load().([]amAlert)
+			var got strings.Builder
+			ids := map[string]bool{}
+			for i, alert := range alerts {
+				got.WriteString(alert.Annotations["description"])
+				ids[alert.Labels["contact_id"]] = true
+				if n := len(ntfyMessage(alert)); n > 4096 {
+					t.Errorf("part %d is %d bytes in ntfy, which refuses more than 4096", i+1, n)
+				}
+				if want := fmt.Sprintf("part %d of %d", i+1, len(alerts)); !strings.HasSuffix(alert.Annotations["summary"], want) {
+					t.Errorf("summary %q doesn't end in %q", alert.Annotations["summary"], want)
+				}
+			}
+			if got.String() != message {
+				t.Errorf("the parts hold %d bytes, the message %d", got.Len(), len(message))
+			}
+			// Alertmanager groups by contact_id and sends one alert per group, so parts that share one are lost.
+			if len(ids) != len(alerts) {
+				t.Errorf("%d parts have %d contact_ids", len(alerts), len(ids))
+			}
+		})
 	}
 }
 
@@ -666,11 +728,7 @@ func TestContactTooFastIsAskedToRetry(t *testing.T) {
 func TestContactFormPostRedirects(t *testing.T) {
 	am := newFakeAlertmanager(t, false)
 	h := newTestApp(t, config{alertmanagerURL: am.URL}).siteHandler()
-	form := url.Values{"name": {"Ada"}, "email": {"ada@example.com"}, "message": {"Hello from a browser without JavaScript."}}
-	req := httptest.NewRequest(http.MethodPost, "/api/contact", strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
+	rec := postForm(h, url.Values{"name": {"Ada"}, "email": {"ada@example.com"}, "message": {"Hello from a browser without JavaScript."}})
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/sent/" || am.got.Load() != 1 {
 		t.Fatalf("%d %s, deliveries %d", rec.Code, rec.Header().Get("Location"), am.got.Load())
 	}
@@ -680,13 +738,33 @@ func TestContactFormPostRedirects(t *testing.T) {
 func TestContactFormPostTakesTheLongestMessageInAnyScript(t *testing.T) {
 	am := newFakeAlertmanager(t, false)
 	h := newTestApp(t, config{alertmanagerURL: am.URL}).siteHandler()
-	form := url.Values{"name": {strings.Repeat("名", 120)}, "email": {"ada@example.com"}, "message": {strings.Repeat("語", 4000)}}
-	req := httptest.NewRequest(http.MethodPost, "/api/contact", strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
+	rec := postForm(h, url.Values{"name": {strings.Repeat("名", 120)}, "email": {"ada@example.com"}, "message": {strings.Repeat("語", 4000)}})
 	if rec.Code != http.StatusSeeOther || am.got.Load() != 1 {
 		t.Fatalf("status %d, deliveries %d", rec.Code, am.got.Load())
+	}
+}
+
+// A browser counts a line break as one character towards the form's maxlength, and posts it as two. Bytes that aren't
+// UTF-8 come only from something other than a browser.
+func TestContactFormPostReadsTheTextAsTheVisitorSawIt(t *testing.T) {
+	for name, c := range map[string]struct{ posted, want string }{
+		"line breaks":   {strings.Repeat("a line\r\n", 571) + "end", strings.Repeat("a line\n", 571) + "end"}, // 4,000 characters
+		"invalid bytes": {"Hello there" + strings.Repeat("\x80", 3900), "Hello there\uFFFD"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			am := newFakeAlertmanager(t, false)
+			h := newTestApp(t, config{alertmanagerURL: am.URL}).siteHandler()
+			if rec := postForm(h, url.Values{"name": {"Ada"}, "email": {"ada@example.com"}, "message": {c.posted}}); rec.Code != http.StatusSeeOther {
+				t.Fatalf("status %d", rec.Code)
+			}
+			var got strings.Builder
+			for _, alert := range am.last.Load().([]amAlert) {
+				got.WriteString(alert.Annotations["description"])
+			}
+			if got.String() != c.want {
+				t.Errorf("delivered %d bytes, want %d", got.Len(), len(c.want))
+			}
+		})
 	}
 }
 

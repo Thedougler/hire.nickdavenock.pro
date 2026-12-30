@@ -22,7 +22,7 @@ served from his homelab's Kubernetes cluster.
 - **Server** (`server/`): a static Go binary with the build embedded, which serves precompressed files.
   - It serves the site on `:8080`, and `/healthz` and Prometheus `/metrics` on `:9090`.
   - `/api/live` answers with the page's one live figure, from an approved showcase series in Prometheus.
-  - `/api/contact` turns a message into a short-lived Alertmanager alert, which homelab-ops routes to Nick's phone.
+  - `/api/contact` turns a message into short-lived Alertmanager alerts, which homelab-ops routes to Nick's phone.
   - `/api/rum` turns Web Vitals and page views into Prometheus metrics, with no cookies.
 
 ## Develop

@@ -26,6 +26,7 @@ import { email, person, resume } from "../data/site";
       </div>
       <div class="field full">
         <label for="c-message">Message</label>
+        {/* maxlength is maxMessage in server/contact.go, which refuses more and delivers all of it. */}
         <textarea id="c-message" name="message" rows="6" required minlength="10" maxlength="4000"></textarea>
         <p class="problem" id="c-message-problem" data-problem="message" hidden></p>
       </div>

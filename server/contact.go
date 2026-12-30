@@ -20,8 +20,8 @@ import (
 	"unicode/utf8"
 )
 
-// The contact form delivers through the homelab's existing alert path: the message becomes a short-lived alert in
-// Alertmanager, whose `portfolio-contact` route sends it to Nick's phone. No mail server and no new credential. The
+// The contact form delivers through the homelab's existing alert path: the message becomes one or more short-lived alerts
+// in Alertmanager, whose `ntfy-contact` route sends them to Nick's phone. No mail server and no new credential. The
 // visitor is told it was sent only once Alertmanager has accepted it; otherwise they keep what they wrote and get the
 // reason and an address to write to instead. What they wrote goes to the relay and back to them, never to the log.
 
@@ -38,6 +38,11 @@ const (
 	contactEmail   = "hire@nickdavenock.pro"
 	contactInstead = "You can also email me at "
 )
+
+// maxMessage is the most characters a message can have, about two pages of text. No service behind the form sets it:
+// deliver splits what is too long for one notification. The form's maxlength in src/components/Contact.astro, the
+// sentence in validateContact and the sum behind maxContactBody give the same number.
+const maxMessage = 4000
 
 // maxContactBody holds the longest message the form accepts. The form's maxlength counts UTF-16 units, and a form post
 // URL-encodes each one in up to nine bytes, so the fields' limits (120, 254 and 4,000) come to about 39 kB. A body over
@@ -95,7 +100,7 @@ func validateContact(in contactInput) []string {
 	if addr, err := mail.ParseAddress(strings.TrimSpace(in.Email)); err != nil || addr.Address != strings.TrimSpace(in.Email) || len(in.Email) > 254 || !strings.Contains(addr.Address[strings.LastIndex(addr.Address, "@"):], ".") {
 		problems = append(problems, "Enter an email address I can reply to.")
 	}
-	if n := utf8.RuneCountInString(msg); n < 10 || n > 4000 {
+	if n := utf8.RuneCountInString(msg); n < 10 || n > maxMessage {
 		problems = append(problems, "Write a message between 10 and 4,000 characters.")
 	}
 	return problems
@@ -191,7 +196,7 @@ var contactPage = template.Must(template.New("contact").Parse(`<!doctype html>
             </div>
             <div class="field full">
               <label for="c-message">Message</label>
-              <textarea id="c-message" name="message" rows="6" required minlength="10" maxlength="4000">{{.In.Message}}</textarea>
+              <textarea id="c-message" name="message" rows="6" required minlength="10" maxlength="{{.MaxMessage}}">{{.In.Message}}</textarea>
             </div>
             <div class="trap" aria-hidden="true">
               <label for="c-website">Leave this empty</label>
@@ -217,8 +222,9 @@ func (c *contactRelay) writeFormPage(w http.ResponseWriter, status int, problem 
 	_ = contactPage.Execute(w, struct {
 		Styles                  template.HTML
 		Problem, Instead, Email string
+		MaxMessage              int
 		In                      contactInput
-	}{c.styles, problem, contactInstead, contactEmail, in})
+	}{c.styles, problem, contactInstead, contactEmail, maxMessage, in})
 }
 
 var styleElement = regexp.MustCompile(`(?s)<style[^>]*>.*?</style>`)
@@ -233,6 +239,7 @@ func siteStyles(s *staticSite) template.HTML {
 	return template.HTML(bytes.Join(styleElement.FindAll(page.raw, -1), nil))
 }
 
+// decodeContact reads either kind of post into valid UTF-8, which splitText needs. JSON decoding already gives that.
 func decodeContact(r *http.Request) (contactInput, bool, error) {
 	var in contactInput
 	mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -242,7 +249,12 @@ func decodeContact(r *http.Request) (contactInput, bool, error) {
 	if err := r.ParseForm(); err != nil {
 		return in, true, err
 	}
-	in.Name, in.Email, in.Message, in.Website = r.PostForm.Get("name"), r.PostForm.Get("email"), r.PostForm.Get("message"), r.PostForm.Get("website")
+	// A browser posts a line break as two characters but counts it as one towards maxlength.
+	// HTML standard, "Constructing the entry list" and "Limiting user input length: the maxlength attribute"
+	text := func(field string) string {
+		return strings.ToValidUTF8(strings.ReplaceAll(r.PostForm.Get(field), "\r\n", "\n"), "\uFFFD")
+	}
+	in.Name, in.Email, in.Message, in.Website = text("name"), text("email"), text("message"), text("website")
 	in.Started, _ = strconv.ParseInt(r.PostForm.Get("started"), 10, 64)
 	return in, true, nil
 }
@@ -254,22 +266,42 @@ type amAlert struct {
 	EndsAt      time.Time         `json:"endsAt"`
 }
 
+// ntfy, which carries the message from Alertmanager to Nick's phone, refuses one of more than ntfyLimit bytes, and by
+// then the visitor has read that it was sent. ntfyReserve is room for what stands around the title and the text: the
+// part's number, and the 176 bytes of ntfy's `alertmanager` template (measured with ntfy 2.40.0). The rest is spare for
+// a change to that template.
+// Context7: /binwiederhier/ntfy, "message-size-limit" and "alertmanager template"
+const (
+	ntfyLimit   = 4096
+	ntfyReserve = 512
+)
+
+// deliver sends the message as one alert, or as numbered parts when it is too long for one notification. All parts go
+// in one request, so Alertmanager accepts the whole message or none of it.
 func (c *contactRelay) deliver(ctx context.Context, id string, in contactInput) error {
 	if c.alertmanager == "" {
 		return fmt.Errorf("no Alertmanager configured")
 	}
 	now := c.now().UTC()
-	alert := amAlert{
-		Labels: map[string]string{"alertname": "PortfolioContact", "severity": "contact", "contact_id": id},
-		Annotations: map[string]string{
-			"summary":     fmt.Sprintf("hire.nickdavenock.pro: message from %s <%s>", oneLine(in.Name, 120), oneLine(in.Email, 254)),
-			"description": truncate(strings.TrimSpace(in.Message), 3000),
-		},
-		StartsAt: now,
-		// Short-lived: the route sends it once and never repeats; it expires on its own.
-		EndsAt: now.Add(10 * time.Minute),
+	title := fmt.Sprintf("hire.nickdavenock.pro: message from %s <%s>", strings.Join(strings.Fields(in.Name), " "), strings.TrimSpace(in.Email))
+	parts := splitText(strings.TrimSpace(in.Message), ntfyLimit-ntfyReserve-len(title))
+	alerts := make([]amAlert, len(parts))
+	for i, part := range parts {
+		summary, partID := title, id
+		if len(parts) > 1 {
+			// The route sends one notification for each contact_id, in any order.
+			summary = fmt.Sprintf("%s, part %d of %d", title, i+1, len(parts))
+			partID = fmt.Sprintf("%s-%d", id, i+1)
+		}
+		alerts[i] = amAlert{
+			Labels:      map[string]string{"alertname": "PortfolioContact", "severity": "contact", "contact_id": partID},
+			Annotations: map[string]string{"summary": summary, "description": part},
+			StartsAt:    now,
+			// Short-lived: the route sends it once and never repeats; it expires on its own.
+			EndsAt: now.Add(10 * time.Minute),
+		}
 	}
-	body, _ := json.Marshal([]amAlert{alert})
+	body, _ := json.Marshal(alerts)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.alertmanager+"/api/v2/alerts", bytes.NewReader(body))
 	if err != nil {
 		return err
@@ -286,16 +318,22 @@ func (c *contactRelay) deliver(ctx context.Context, id string, in contactInput) 
 	return nil
 }
 
-func oneLine(s string, max int) string {
-	return truncate(strings.Join(strings.Fields(s), " "), max)
-}
-
-func truncate(s string, max int) string {
-	if utf8.RuneCountInString(s) <= max {
-		return s
+// splitText cuts valid UTF-8 into parts of at most max bytes that join up to s again. It cuts after a space or a line
+// break when the second half of a part has one, and never inside a character.
+func splitText(s string, max int) []string {
+	var parts []string
+	for len(s) > max {
+		cut := max
+		for !utf8.RuneStart(s[cut]) {
+			cut--
+		}
+		if i := strings.LastIndexAny(s[:cut], " \n"); i >= max/2 {
+			cut = i + 1
+		}
+		parts = append(parts, s[:cut])
+		s = s[cut:]
 	}
-	r := []rune(s)
-	return string(r[:max]) + "…"
+	return append(parts, s)
 }
 
 func newID() string {
