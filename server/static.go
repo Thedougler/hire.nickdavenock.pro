@@ -103,7 +103,11 @@ func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// no-transform keeps Cloudflare's Email Address Obfuscation, which is on for this zone, out of the page. It would
 		// replace the address with "[email protected]" until a script decodes it, so not at all without JavaScript.
 		// Cloudflare docs: waf/tools/scrape-shield/email-address-obfuscation, "Troubleshoot"
-		h.Set("Cache-Control", "public, max-age=0, must-revalidate, no-transform")
+		//
+		// stale-if-error lets Cloudflare show its copy for a week when the homelab doesn't answer; must-revalidate would
+		// forbid that. No stale-while-revalidate: an old page can name _astro/ files that a new pod no longer has.
+		// Cloudflare docs: cache/guides/invalidate-cache, "Stale content during revalidation"
+		h.Set("Cache-Control", "public, max-age=0, stale-if-error=604800, no-transform")
 	default:
 		h.Set("Cache-Control", "public, max-age=3600")
 	}
@@ -119,7 +123,7 @@ func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// A strong ETag names exact bytes, so each encoding has its own (RFC 9110, 8.8.3).
 	etag := `"` + a.hash + suffix + `"`
 	h.Set("ETag", etag)
-	if status == http.StatusOK && r.Header.Get("If-None-Match") == etag {
+	if status == http.StatusOK && matchesETag(r.Header.Values("If-None-Match"), etag) {
 		h.Del("Content-Encoding") // it describes a body, and a 304 has none (RFC 9110, 15.4.5)
 		w.WriteHeader(http.StatusNotModified)
 		return
@@ -129,6 +133,21 @@ func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(body)
 	}
+}
+
+// matchesETag reports whether If-None-Match names the ETag, by weak comparison (RFC 9110, 13.1.2). Cloudflare gives out a
+// weak tag when it changed the encoding. Splitting at commas is safe, because this server's own tags have none.
+// Cloudflare docs: cache/reference/etag-headers, "Strong ETags"
+func matchesETag(ifNoneMatch []string, etag string) bool {
+	for _, line := range ifNoneMatch {
+		for tag := range strings.SplitSeq(line, ",") {
+			tag = strings.TrimSpace(tag)
+			if tag == "*" || strings.TrimPrefix(tag, "W/") == etag {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // acceptsEncoding reports whether an Accept-Encoding header allows the coding (q=0 refuses it).

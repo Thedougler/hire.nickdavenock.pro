@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { healthChecks } from "../../src/scripts/live";
+import { healthChecks, initLive } from "../../src/scripts/live";
 import { initContact, validate } from "../../src/scripts/contact";
 import { referrerHost } from "../../src/scripts/rum";
 
@@ -10,6 +10,42 @@ describe("the live figure", () => {
     expect(healthChecks({ uptime_7d_ratio: 1 })).toBe("100%");
     expect(healthChecks({})).toBeNull();
     expect(healthChecks({ uptime_7d_ratio: Number.NaN })).toBeNull();
+  });
+});
+
+describe("the sentence about where the page comes from", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const home = "This page comes from servers in my home.";
+  const away = "My home servers aren't answering right now.";
+
+  // Cloudflare's own error for a tunnel that is down, as it answers a request for JSON.
+  // Cloudflare docs: fundamentals/reference/error-responses, "JSON"
+  const tunnelDown = {
+    title: "Error 1033: Cloudflare Tunnel error",
+    status: 530,
+    error_code: 1033,
+    cloudflare_error: true,
+  };
+
+  it.each([
+    ["the figure arrives", () => Response.json({ uptime_7d_ratio: 0.9994 }), home],
+    ["the server has no figure", () => Response.json({}), home],
+    [
+      "the server can't reach Prometheus",
+      () => Response.json({ message: "Live figures are unavailable right now." }, { status: 503 }),
+      home,
+    ],
+    ["Cloudflare can't reach the homelab", () => Response.json(tunnelDown, { status: 530 }), away],
+    ["the proxy has no server to ask", () => new Response("no available server", { status: 503 }), away],
+    // It can be the visitor's own connection, which says nothing about my servers.
+    ["the connection drops", () => Promise.reject(new TypeError("Failed to fetch")), home],
+  ])("is true when %s", async (_, answer, sentence) => {
+    vi.stubGlobal("fetch", async () => answer());
+    // The parts of the hero that its script works with (src/components/Hero.astro).
+    document.body.innerHTML = `<div data-now><p data-health></p><p data-served>${home}</p></div>`;
+    await initLive(document.querySelector<HTMLElement>("[data-now]")!);
+    expect(document.querySelector("[data-served]")!.textContent).toBe(sentence);
   });
 });
 

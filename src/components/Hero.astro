@@ -33,7 +33,7 @@ import { email, person, resume } from "../data/site";
       </dl>
       <p class="served">
         <span class="led" aria-hidden="true"></span>
-        <span>This page comes from servers in my home.</span>
+        <span data-served>This page comes from servers in my home.</span>
       </p>
     </div>
   </div>
@@ -140,14 +140,8 @@ import { email, person, resume } from "../data/site";
 </style>
 
 <script>
-  import { fetchLive, healthChecks } from "../scripts/live";
+  import { initLive } from "../scripts/live";
 
   const now = document.querySelector<HTMLElement>("[data-now]");
-  if (now)
-    void fetchLive().then((live) => {
-      const share = live && healthChecks(live);
-      if (!share) return;
-      now.querySelector("[data-health]")!.textContent = share;
-      now.dataset.state = "live";
-    });
+  if (now) void initLive(now);
 </script>

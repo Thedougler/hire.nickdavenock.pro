@@ -113,13 +113,18 @@ test("the hero shows one live figure", async ({ page }) => {
   await expect(page.locator("#top dd")).toBeVisible();
 });
 
-test("the live figure stays hidden when the cluster can't be reached, and nothing moves", async ({ page }) => {
-  let release!: () => void;
-  const answer = new Promise<void>((resolve) => (release = resolve));
+// Holds the answer of /api/live back, so that a test can see the page before it, until the returned function is called.
+async function holdLive(page: Page, answer: { status: number; json: unknown }) {
+  const { promise, resolve } = Promise.withResolvers<void>();
   await page.route("**/api/live", async (r) => {
-    await answer;
-    await r.fulfill({ status: 503, json: { message: "Live figures are unavailable." } });
+    await promise;
+    await r.fulfill(answer);
   });
+  return resolve;
+}
+
+test("the live figure stays hidden when Prometheus can't be reached, and nothing moves", async ({ page }) => {
+  const release = await holdLive(page, { status: 503, json: { message: "Live figures are unavailable." } });
   const answered = page.waitForResponse("**/api/live");
   await page.goto("/");
   const work = page.locator("#work");
@@ -129,6 +134,27 @@ test("the live figure stays hidden when the cluster can't be reached, and nothin
   await expect(page.locator("#top dd")).toBeHidden();
   expect(await work.boundingBox()).toEqual(before);
 });
+
+// Also at 360 px, a common phone's width, where a sentence a little longer than the first one takes a second line.
+for (const width of [undefined, 360]) {
+  test(`the hero says so when the homelab doesn't answer, and nothing moves${width ? `, at ${width} px` : ""}`, async ({
+    page,
+  }) => {
+    if (width) await page.setViewportSize({ width, height: 740 });
+    const json = { status: 530, error_code: 1033, cloudflare_error: true };
+    const release = await holdLive(page, { status: 530, json });
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const served = page.locator("#top [data-served]");
+    await expect(served).toHaveText("This page comes from servers in my home.");
+    const work = page.locator("#work");
+    const before = await work.boundingBox();
+    release();
+    await expect(served).toHaveText("My home servers aren't answering right now.");
+    await expect(page.locator("#top dd")).toBeHidden();
+    expect(await work.boundingBox()).toEqual(before);
+  });
+}
 
 test("a jump to a section lands on text that already shows", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });

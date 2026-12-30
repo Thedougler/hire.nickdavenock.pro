@@ -64,7 +64,7 @@ func TestStaticServing(t *testing.T) {
 		name, path, enc, wantBody, wantEnc, wantCache string
 		wantStatus                                    int
 	}{
-		{"index identity", "/", "", "<title>Nick Davenock</title>", "", "public, max-age=0, must-revalidate, no-transform", 200},
+		{"index identity", "/", "", "<title>Nick Davenock</title>", "", "public, max-age=0, stale-if-error=604800, no-transform", 200},
 		{"index brotli preferred", "/", "gzip, deflate, br", "BR", "br", "", 200},
 		{"index gzip", "/", "gzip", "GZ", "gzip", "", 200},
 		{"brotli refused with q=0", "/", "br;q=0, gzip", "GZ", "gzip", "", 200},
@@ -142,6 +142,39 @@ func TestAPageIsSentAgainOnlyInAnotherEncoding(t *testing.T) {
 				t.Errorf("the 304 for %q has no body, but says it is encoded with %q", asked, got)
 			}
 		}
+	}
+}
+
+// Cloudflare weakens a tag when it changes the encoding, and a cache may hold several versions (RFC 9110, 13.1.2).
+func TestACacheThatHoldsThePageGetsA304(t *testing.T) {
+	h := newTestApp(t, config{}).siteHandler()
+	etag := get(t, h, "/", nil).Header().Get("ETag")
+	for _, c := range []struct {
+		name string
+		held []string
+		want int
+	}{
+		{"weak", []string{"W/" + etag}, http.StatusNotModified},
+		{"in a list", []string{`"other", ` + etag}, http.StatusNotModified},
+		{"weak, in a list without spaces", []string{`W/"other",W/` + etag + `,"third"`}, http.StatusNotModified},
+		{"in a second header line", []string{`"other"`, etag}, http.StatusNotModified},
+		{"any version", []string{"*"}, http.StatusNotModified},
+		{"another version", []string{`W/"other", "third"`}, http.StatusOK},
+		{"unquoted", []string{strings.Trim(etag, `"`)}, http.StatusOK},
+		{"empty", []string{""}, http.StatusOK},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.Header["If-None-Match"] = c.held
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != c.want {
+				t.Errorf("holding %q: got %d, want %d", c.held, rec.Code, c.want)
+			}
+		})
+	}
+	if rec := get(t, h, "/nope", map[string]string{"If-None-Match": "*"}); rec.Code != http.StatusNotFound {
+		t.Errorf("a missing page: got %d, want 404", rec.Code)
 	}
 }
 
@@ -896,14 +929,16 @@ func TestLiveFigureWithoutAValueIsLeftOut(t *testing.T) {
 	}
 }
 
+// The page takes an error without a message for one of Cloudflare or the proxy, and says that the homelab is down.
 func TestLiveDisabledAndDown(t *testing.T) {
-	if rec := get(t, newTestApp(t, config{}).siteHandler(), "/api/live", nil); rec.Code != 503 {
-		t.Fatalf("disabled: %d", rec.Code)
-	}
 	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(500) }))
 	defer down.Close()
-	if rec := get(t, newTestApp(t, config{prometheusURL: down.URL}).siteHandler(), "/api/live", nil); rec.Code != 503 {
-		t.Fatalf("down: %d", rec.Code)
+	for name, prometheus := range map[string]string{"disabled": "", "down": down.URL} {
+		rec := get(t, newTestApp(t, config{prometheusURL: prometheus}).siteHandler(), "/api/live", nil)
+		var body struct{ Message string }
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != 503 || body.Message == "" {
+			t.Errorf("%s: %d %q, want a 503 with a message", name, rec.Code, rec.Body.String())
+		}
 	}
 }
 
