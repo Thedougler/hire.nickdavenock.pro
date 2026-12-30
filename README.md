@@ -19,7 +19,7 @@ served from his homelab's Kubernetes cluster.
     The inbox that it forwards to never appears on the page or in this repository.
 - **Server** (`server/`): a static Go binary with the build embedded, which serves precompressed files.
   - It serves the site on `:8080`, and `/healthz` and Prometheus `/metrics` on `:9090`.
-  - `/api/live` reads only the approved showcase series from Prometheus, one series per query.
+  - `/api/live` answers with the page's one live figure, from an approved showcase series in Prometheus.
   - `/api/contact` turns a message into a short-lived Alertmanager alert, which homelab-ops routes to Nick's phone.
   - `/api/rum` turns Web Vitals and page views into Prometheus metrics, with no cookies.
 
@@ -58,8 +58,7 @@ BuildKit, and the build runs the unit tests and the binary's smoke test (`-smoke
 publishes a release tag. Flux image automation in homelab-ops pins its digest and rolls it out. Each open pull request that
 changes the image also gets a preview on the LAN and tailnet, which the same workflow builds.
 
-The image is `gcr.io/distroless/static-debian13:nonroot` plus the binary. The base brings the CA certificates that the
-server's HTTPS calls to GitHub and Context7 need, and Renovate updates its digest.
+The image is `gcr.io/distroless/static-debian13:nonroot` plus the binary. Renovate updates the base's digest.
 
 Requests from the internet come through a Cloudflare Tunnel. On the LAN and the tailnet, split DNS points the same name
 directly at the cluster. Behind the tunnel every request arrives from the cloudflared pods. The server reads the

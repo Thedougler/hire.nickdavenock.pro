@@ -12,28 +12,12 @@ import (
 	"time"
 )
 
-// liveSeries maps the JSON names /api/live answers with to queries over the homelab's public showcase recording rules.
-// Each query reads exactly one series on the showcase's approved allowlist (homelab-ops policy/showcase/allowlist.rego),
-// the figures already public on the live dashboard, at most wrapped in one function: sum() folds a labelled series
-// into one figure, and avg_over_time() reads its last 7 days (Prometheus keeps no more).
+// liveSeries maps the JSON names /api/live answers with to queries over the homelab's public showcase recording rules. It
+// has only the figures that the page shows. Each query reads exactly one series on the showcase's approved allowlist
+// (homelab-ops policy/showcase/allowlist.rego), already public on the live dashboard, at most wrapped in one function:
+// avg_over_time() reads its last 7 days (Prometheus keeps no more).
 var liveSeries = map[string]string{
-	"machines_online":        "showcase:machines_online:count",
-	"machines_expected":      "showcase:machines_expected:count",
-	"pods_running":           "showcase:pods_running:count",
-	"containers_running":     "showcase:containers_running:count",
-	"workloads":              "showcase:workloads:count",
-	"cpu_used_ratio":         "showcase:cpu_used:ratio",
-	"memory_used_ratio":      "showcase:memory_used:ratio",
-	"checks_passing_ratio":   "showcase:uptime:ratio",
-	"uptime_7d_ratio":        "avg_over_time(showcase:uptime:ratio[7d])",
-	"check_response_seconds": "showcase:check_response:seconds",
-	"deploys_day":            "showcase:deploys_day:count",
-	"ci_jobs_day":            "showcase:ci_jobs_day:count",
-	"backups_day":            "showcase:backups_day:count",
-	"pull_requests_merged":   "showcase:pull_requests_merged:count",
-	"power_watts":            "showcase:power_watts:sum",
-	"requests_blocked_1h":    "showcase:requests_blocked:count1h",
-	"attacks_1h":             "sum(showcase:attacks:count1h)",
+	"uptime_7d_ratio": "avg_over_time(showcase:uptime:ratio[7d])",
 }
 
 type liveFigures struct {
@@ -43,7 +27,7 @@ type liveFigures struct {
 
 	mu      sync.Mutex
 	at      time.Time
-	values  map[string]float64
+	values  map[string]float64 // Callers share this map, so a refresh replaces it and nothing changes it.
 	pending chan struct{}
 }
 
@@ -54,15 +38,15 @@ func newLiveFigures(base string, ttl time.Duration) *liveFigures {
 var errLiveDisabled = errors.New("live figures disabled")
 
 // get returns the cached figures, refreshing them when older than the TTL; one refresh runs at a time.
-func (l *liveFigures) get(ctx context.Context) (map[string]any, error) {
+func (l *liveFigures) get(ctx context.Context) (map[string]float64, error) {
 	if l.base == "" {
 		return nil, errLiveDisabled
 	}
 	l.mu.Lock()
 	if l.values != nil && time.Since(l.at) < l.ttl {
-		out := l.snapshotLocked()
+		values := l.values
 		l.mu.Unlock()
-		return out, nil
+		return values, nil
 	}
 	if l.pending != nil {
 		wait := l.pending
@@ -89,23 +73,7 @@ func (l *liveFigures) get(ctx context.Context) (map[string]any, error) {
 	if err == nil {
 		l.values, l.at = values, time.Now()
 	}
-	return l.snapshotLocked(), nil
-}
-
-func (l *liveFigures) snapshotLocked() map[string]any {
-	out := make(map[string]any, len(l.values)+1)
-	for k, v := range l.values {
-		out[k] = v
-	}
-	out["at"] = l.at.UTC().Format(time.RFC3339)
-	return out
-}
-
-func (l *liveFigures) cachedValue(key string) (float64, bool) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	v, ok := l.values[key]
-	return v, ok
+	return l.values, nil
 }
 
 type promResponse struct {

@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -16,7 +15,6 @@ import (
 )
 
 type app struct {
-	cfg     config
 	site    *staticSite
 	log     *slog.Logger
 	metrics *metrics
@@ -24,10 +22,6 @@ type app struct {
 	live    *liveFigures
 	contact *contactRelay
 	rum     *rumCollector
-	flags   *featureFlags
-	llm     *clusterLLM
-	github  *githubCache
-	docs    *docSearch
 }
 
 func newApp(cfg config, site fs.FS, logger *slog.Logger) (*app, error) {
@@ -39,7 +33,6 @@ func newApp(cfg config, site fs.FS, logger *slog.Logger) (*app, error) {
 	reg.MustRegister(prometheus.NewGoCollector(), prometheus.NewProcessCollector(prometheus.ProcessCollectorOpts{}))
 	m := newMetrics(reg)
 	return &app{
-		cfg:     cfg,
 		site:    s,
 		log:     logger,
 		metrics: m,
@@ -47,10 +40,6 @@ func newApp(cfg config, site fs.FS, logger *slog.Logger) (*app, error) {
 		live:    newLiveFigures(cfg.prometheusURL, 30*time.Second),
 		contact: newContactRelay(cfg.alertmanagerURL, siteStyles(s), logger, m),
 		rum:     newRUM(m),
-		flags:   newFeatureFlags(cfg.flagsURL, 15*time.Second),
-		llm:     newClusterLLM(cfg.llmURL, site),
-		github:  newGitHub(cfg.githubToken, cfg.githubTokenFile, time.Hour),
-		docs:    newDocSearch(cfg.context7Key),
 	}, nil
 }
 
@@ -74,14 +63,9 @@ func securityHeaders(next http.Handler) http.Handler {
 
 func (a *app) siteHandler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/trace", a.handleTrace)
 	mux.HandleFunc("GET /api/live", a.handleLive)
 	mux.HandleFunc("POST /api/contact", a.handleContact)
 	mux.HandleFunc("POST /api/rum", a.handleRUM)
-	mux.HandleFunc("GET /api/flags", a.handleFlags)
-	mux.HandleFunc("POST /api/chat", a.handleChat)
-	mux.HandleFunc("GET /api/github", a.handleGitHub)
-	mux.HandleFunc("GET /api/docs", a.handleDocs)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"message": "Not found."})
 	})
@@ -94,30 +78,6 @@ func (a *app) adminHandler() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	mux.Handle("GET /metrics", promhttp.HandlerFor(a.reg, promhttp.HandlerOpts{Registry: a.reg}))
 	return mux
-}
-
-var rayEdge = regexp.MustCompile(`-([A-Z]{3})$`)
-
-// edgeFromRay returns the Cloudflare data centre code at the end of a CF-Ray header ("8f1b2c3d4e5f6a7b-YVR").
-func edgeFromRay(ray string) string {
-	if m := rayEdge.FindStringSubmatch(strings.TrimSpace(ray)); m != nil {
-		return m[1]
-	}
-	return ""
-}
-
-func (a *app) handleTrace(w http.ResponseWriter, r *http.Request) {
-	start := time.Now()
-	body := map[string]any{"pod": a.cfg.podName, "edge": nil, "nodes": nil}
-	if e := edgeFromRay(r.Header.Get("Cf-Ray")); e != "" {
-		body["edge"] = e
-	}
-	if n, ok := a.live.cachedValue("machines_expected"); ok {
-		body["nodes"] = int(n)
-	}
-	body["serverMicros"] = float64(time.Since(start).Nanoseconds()) / 1000
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, body)
 }
 
 func (a *app) handleLive(w http.ResponseWriter, r *http.Request) {

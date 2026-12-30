@@ -1,5 +1,5 @@
-// The live figure beside my name, from /api/live, which serves the homelab's showcase recording rules (the same figures as
-// the public dashboard). The answer holds more than this type, which has only what the page reads.
+// Fetches and formats the live figure beside my name. /api/live reads it from the homelab's showcase recording rules, as
+// the public dashboard does, and leaves it out when Prometheus has no value for it.
 export type LiveFigures = { uptime_7d_ratio?: number };
 
 export function fetchLive(): Promise<LiveFigures | null> {

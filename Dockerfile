@@ -4,8 +4,7 @@
 #
 #   build  runs the project's own `test` and `build` tasks, with the Node and Go that mise.toml pins: the site,
 #          precompressed, embedded in the server.
-#   final  distroless static, which has the CA certificates that HTTPS to GitHub and Context7 needs, plus one static
-#          binary, run as a non-root user. Renovate updates its digest.
+#   final  distroless static plus one static binary, run as a non-root user. Renovate updates its digest.
 #   smoke  runs the binary's own smoke test (-smoke) inside the final image.
 
 FROM docker.io/library/buildpack-deps:trixie@sha256:9ee2912b56201d736f585ef31f2ded84cd003b072c500d771d754d02c7f66dcc AS build
