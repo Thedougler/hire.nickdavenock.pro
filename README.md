@@ -25,6 +25,16 @@ served from his homelab's Kubernetes cluster.
   - `/api/contact` turns a message into short-lived Alertmanager alerts, which homelab-ops routes to Nick's phone.
   - `/api/rum` turns Web Vitals and page views into Prometheus metrics, with no cookies.
 
+## Public mirror
+
+Nick develops this project in a private repository, and publishes its source for review in a read-only mirror on GitHub,
+[`Thedougler/hire.nickdavenock.pro`](https://github.com/Thedougler/hire.nickdavenock.pro). © Nick Davenock, all rights
+reserved.
+
+Each commit message on the mirror has a `Private-Commit:` line with the private commit that it came from. To build the site
+from the mirror, run `npm ci && npm run build`. The other commands in this README are for the private repository, because
+the mirror has no CI workflows or agent files, and only some of the tasks and scripts.
+
 ## Develop
 
 ```sh
