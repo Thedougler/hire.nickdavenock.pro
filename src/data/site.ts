@@ -141,6 +141,33 @@ export const quickAnswers = [
   },
 ];
 
+// What the résumé (scripts/resume.mjs) says beyond the page's own copy. Nick gave every fact in it, and issue #2 gives the
+// wording of the jobs and the studies: he remembers no job title at the university, and no years for the shops. It stands
+// apart so that a page that only links to the file carries none of it.
+export const resume = {
+  file: "/Nick-Davenock-resume.pdf",
+  site: "https://hire.nickdavenock.pro/",
+  work: [
+    {
+      title: "Tech sales, customer service and troubleshooting: The Source, Best Buy and Staples",
+      body: "I've spent most of my working life in this kind of work, so I've had practice explaining technology to people who aren't technical, until it makes sense.",
+    },
+    {
+      title: "IT department, Vancouver Island University, around 2012",
+      body: "I helped roll out new, more efficient workstations across campus.",
+    },
+  ],
+  projects: {
+    lede: "These are my own, not jobs. I learned most of what I know by running my own servers the way a company would.",
+    lab: {
+      title: "My servers at home",
+      body: "I run a small version of what a company runs. It also serves my website.",
+    },
+  },
+  education:
+    "Two years of a Bachelor of Computer Science, not completed. Passed the web development course by showing that I already knew the material.",
+};
+
 type Link = { text: string; url: string };
 type How = {
   problem: string;

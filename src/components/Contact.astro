@@ -1,5 +1,5 @@
 ---
-import { email, person } from "../data/site";
+import { email, person, resume } from "../data/site";
 ---
 
 <!-- The page ends as it begins, on the navy band, so the way to reach me stands out from everything between. -->
@@ -9,7 +9,8 @@ import { email, person } from "../data/site";
     <p class="lede">
       I'm on {person.place}: {person.clock}. I'm available
       {person.availability[0].toLowerCase() + person.availability.slice(1)}. You can also email me at
-      <a class="address" href={`mailto:${email}`}>{email}</a>.
+      <a class="lede-link" href={`mailto:${email}`}>{email}</a>, or open
+      <a class="lede-link" href={resume.file}>my résumé (PDF)</a>.
     </p>
 
     <form class="form" method="post" action="/api/contact" data-contact data-reveal novalidate>
@@ -47,8 +48,9 @@ import { email, person } from "../data/site";
     margin-top: var(--space-xl);
     padding-bottom: var(--space-xl);
   }
-  /* The way to reach me when the form isn't: white on the band, tall enough to press, and never broken over two lines. */
-  .address {
+  /* These links are the other ways to reach or read about me, so they stand out in white from the muted lede. As blocks
+     they are tall enough to press and never break over two lines. */
+  .lede-link {
     display: inline-block;
     color: var(--ink);
   }

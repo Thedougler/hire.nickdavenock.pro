@@ -17,6 +17,8 @@ served from his homelab's Kubernetes cluster.
   - "Quick answers" has the four questions that an employer asks first, answered in plain text from `src/data/site.ts`.
   - The hero and the contact section show `hire@nickdavenock.pro`, and so does each error about a message that didn't send.
     The inbox that it forwards to never appears on the page or in this repository.
+  - Both sections also link to Nick's résumé, a one-page PDF. `scripts/resume.mjs` prints it from `src/data/site.ts`, so it
+    says what the page says.
 - **Server** (`server/`): a static Go binary with the build embedded, which serves precompressed files.
   - It serves the site on `:8080`, and `/healthz` and Prometheus `/metrics` on `:9090`.
   - `/api/live` answers with the page's one live figure, from an approved showcase series in Prometheus.
@@ -30,6 +32,7 @@ mise run setup        # node, go, the packages, Chromium and agent skills
 mise run dev          # the site with hot reload (the /api routes need the Go server)
 mise run build        # site + server/portfolio
 mise run og-image     # redraw public/og.png, a shared link's preview, after changing the hero's facts
+mise run resume       # print the résumé again, after changing anything it shows
 ./server/portfolio    # http://localhost:8080
 ```
 

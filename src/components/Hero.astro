@@ -1,5 +1,5 @@
 ---
-import { email, person } from "../data/site";
+import { email, person, resume } from "../data/site";
 ---
 
 <!-- The top of a résumé on a navy band: name, role, what a recruiter filters by, what I do for an employer, and how to
@@ -18,7 +18,10 @@ import { email, person } from "../data/site";
       <div class="actions">
         <a class="button primary" href="#contact">Tell me about the role</a>
         <a class="button" href="#work">See my work</a>
+      </div>
+      <div class="actions plain-links">
         <a class="tap" href={`mailto:${email}`}>{email}</a>
+        <a class="tap" href={resume.file}>My résumé (PDF)</a>
       </div>
     </div>
 
@@ -79,6 +82,10 @@ import { email, person } from "../data/site";
     align-items: center;
     gap: var(--space-xs) var(--space-s);
     margin-top: var(--space-m);
+  }
+  .plain-links {
+    column-gap: var(--space-m);
+    margin-top: var(--space-xs);
   }
 
   /* The figure reads first visually but the label first in the DOM. */

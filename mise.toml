@@ -67,7 +67,9 @@ depends = ["ci:unit", "ci:go"]
 [tasks."ci:unit"]
 description = "TypeScript unit tests (Vitest)"
 depends = ["setup:deps"]
-sources = ["src/**", "tests/unit/**", "vitest.config.ts", "tsconfig.json", "package.json", "package-lock.json"]
+sources = [
+  "src/**", "public/*.pdf", "tests/unit/**", "vitest.config.ts", "tsconfig.json", "package.json", "package-lock.json",
+]
 outputs = []
 run = "npm test"
 
@@ -124,6 +126,11 @@ run = "npx playwright test"
 description = "Draw the preview image of a shared link (public/og.png) from the hero's facts"
 depends = ["setup:deps", "setup:project"]
 run = "node scripts/og-image.mjs"
+
+[tasks.resume]
+description = "Print the résumé (public/Nick-Davenock-resume.pdf) from the page's own copy"
+depends = ["setup:deps", "setup:project"]
+run = "node scripts/resume.mjs"
 
 [tasks.baselines]
 description = "Render new visual baselines, on the runner image that CI compares against (baselines.yml)"

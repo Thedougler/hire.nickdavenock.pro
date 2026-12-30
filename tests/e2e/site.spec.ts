@@ -1,7 +1,10 @@
 import { randomInt } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { open } from "./fixtures";
+
+const RESUME = "/Nick-Davenock-resume.pdf";
 
 // Waits for the page to come to rest: the hero's live figure arrived and every finite, time-driven animation and
 // transition ended. The figure fades in, and axe reads half-faded text as low contrast. The header's scroll-driven edge
@@ -101,6 +104,7 @@ test("on a phone the first screen holds the summary and both calls to action", a
   await expect(work).toBeInViewport({ ratio: 1 });
   await expect(work).toHaveAttribute("href", "#work");
   await expect(hero.getByRole("link", { name: "hire@nickdavenock.pro" })).toBeInViewport({ ratio: 1 });
+  await expect(hero.getByRole("link", { name: "My résumé (PDF)" })).toBeInViewport({ ratio: 1 });
 });
 
 test("the hero shows one live figure", async ({ page }) => {
@@ -177,7 +181,31 @@ test.describe("with JavaScript disabled", () => {
   });
 });
 
-test("the page has no question box, and asks nothing of a model, GitHub or the request trace", async ({ page }) => {
+test.describe("the résumé, with JavaScript disabled", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("a link on the first screen and one beside the form open it", async ({ page }) => {
+    for (const section of ["#top", "#contact"]) {
+      await page.goto("/");
+      const link = page.locator(section).getByRole("link", { name: /^my résumé \(PDF\)$/i });
+      if (section === "#contact") await page.locator("#contact").scrollIntoViewIfNeeded();
+      await expect(link).toBeInViewport({ ratio: 1 });
+      // Playwright's headless Chromium has no PDF viewer and downloads the file instead of showing it.
+      const opened = page.waitForEvent("download");
+      await link.click();
+      expect((await readFile(await (await opened).path())).subarray(0, 5).toString()).toBe("%PDF-");
+    }
+  });
+
+  test("the server says it is a PDF to show, not to save", async ({ request }) => {
+    const { "content-type": type, "content-disposition": disposition } = (await request.get(RESUME)).headers();
+    expect([type, disposition]).toEqual(["application/pdf", undefined]);
+  });
+});
+
+test("the page has no question box, and asks nothing of a model, GitHub or the request trace, nor for the résumé", async ({
+  page,
+}) => {
   const requests: string[] = [];
   page.on("request", (r) => requests.push(r.url()));
   await open(page);
@@ -188,6 +216,7 @@ test("the page has no question box, and asks nothing of a model, GitHub or the r
   expect(
     requests.filter((url) => /huggingface\.co|\.hf\.co|\/api\/(chat|docs|flags|github|trace)|\/prompt\.json/.test(url)),
   ).toEqual([]);
+  expect(requests.filter((url) => new URL(url).pathname === RESUME)).toEqual([]);
 });
 
 test("the contact form validates and sends", async ({ page }) => {
