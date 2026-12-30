@@ -14,7 +14,7 @@ import (
 type asset struct {
 	raw, br, gz []byte
 	contentType string
-	etag        string
+	hash        string
 	immutable   bool
 }
 
@@ -37,7 +37,7 @@ func loadSite(site fs.FS) (*staticSite, error) {
 		a := &asset{
 			raw:         raw,
 			contentType: contentType(p),
-			etag:        `"` + hex.EncodeToString(sum[:8]) + `"`,
+			hash:        hex.EncodeToString(sum[:8]),
 			immutable:   strings.HasPrefix(p, "_astro/"),
 		}
 		a.br, _ = fs.ReadFile(site, p+".br")
@@ -107,19 +107,22 @@ func (s *staticSite) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		h.Set("Cache-Control", "public, max-age=3600")
 	}
-	h.Set("ETag", a.etag)
-	if status == http.StatusOK && r.Header.Get("If-None-Match") == a.etag {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
-	body := a.raw
+	body, suffix := a.raw, ""
 	switch enc := r.Header.Get("Accept-Encoding"); {
 	case a.br != nil && acceptsEncoding(enc, "br"):
 		h.Set("Content-Encoding", "br")
-		body = a.br
+		body, suffix = a.br, "-br"
 	case a.gz != nil && acceptsEncoding(enc, "gzip"):
 		h.Set("Content-Encoding", "gzip")
-		body = a.gz
+		body, suffix = a.gz, "-gzip"
+	}
+	// A strong ETag names exact bytes, so each encoding has its own (RFC 9110, 8.8.3).
+	etag := `"` + a.hash + suffix + `"`
+	h.Set("ETag", etag)
+	if status == http.StatusOK && r.Header.Get("If-None-Match") == etag {
+		h.Del("Content-Encoding") // it describes a body, and a 304 has none (RFC 9110, 15.4.5)
+		w.WriteHeader(http.StatusNotModified)
+		return
 	}
 	h.Set("Content-Length", itoa(len(body)))
 	w.WriteHeader(status)

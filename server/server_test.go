@@ -120,14 +120,28 @@ func TestContentTypes(t *testing.T) {
 	}
 }
 
-func TestETagRevalidation(t *testing.T) {
+// A cache that holds one encoding must not be told that it already has another.
+func TestAPageIsSentAgainOnlyInAnotherEncoding(t *testing.T) {
 	h := newTestApp(t, config{}).siteHandler()
-	etag := get(t, h, "/", nil).Header().Get("ETag")
-	if etag == "" {
-		t.Fatal("no ETag")
-	}
-	if rec := get(t, h, "/", map[string]string{"If-None-Match": etag}); rec.Code != http.StatusNotModified || rec.Body.Len() != 0 {
-		t.Fatalf("revalidation: %d with %d bytes", rec.Code, rec.Body.Len())
+	encodings := []string{"", "gzip", "br"}
+	for _, held := range encodings {
+		etag := get(t, h, "/", map[string]string{"Accept-Encoding": held}).Header().Get("ETag")
+		if etag == "" {
+			t.Fatalf("no ETag for encoding %q", held)
+		}
+		for _, asked := range encodings {
+			want := http.StatusOK
+			if asked == held {
+				want = http.StatusNotModified
+			}
+			rec := get(t, h, "/", map[string]string{"Accept-Encoding": asked, "If-None-Match": etag})
+			if rec.Code != want || (want == http.StatusNotModified && rec.Body.Len() != 0) {
+				t.Errorf("holding %q and asking for %q: got %d with %d bytes, want %d", held, asked, rec.Code, rec.Body.Len(), want)
+			}
+			if got := rec.Header().Get("Content-Encoding"); want == http.StatusNotModified && got != "" {
+				t.Errorf("the 304 for %q has no body, but says it is encoded with %q", asked, got)
+			}
+		}
 	}
 }
 
