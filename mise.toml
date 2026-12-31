@@ -1,16 +1,23 @@
 # The project's pinned tools and tasks, for CI (.forgejo/workflows/) and for your machine: `mise run ci`.
 # Node matches the runner image's own.
 #
-# Each check is a task named `ci:<name>` that lists every file it reads as `sources`. ci.yml runs all of them. The browser
-# tests are the task `e2e`, which a workflow of its own runs (e2e.yml). What a check needs first (setup:deps, setup:project,
-# build) it names in `depends`: each runs once, and does nothing when it is up to date. `outputs = []` makes a check run
-# every time you call it.
+# Each check is a task named `ci:<name>` that lists every file it reads as `sources`. CI runs a check only when a change
+# touches one of them, or the check's own task or tools here. `enable_tools` names the [tools] a check runs with, and
+# `vars = { system_packages = "apt:<name>" }` its system packages, so CI installs no others for it. The browser tests are the
+# task `e2e`, which a workflow of its own runs (e2e.yml). What a check needs first (setup:deps, setup:shell, build) it names
+# in `depends`: each runs once, and does nothing when it is up to date. `outputs = []` makes a check run every time you
+# call it.
 #
 # The tasks every project shares (`setup`, `ci`, and the workflow, shell and Markdown lint) are in .config/mise/conf.d/template.toml.
 
 [tools]
 node = "26.15.1"
 go = "1.27.5"
+
+# The C compiler and library, for Go's race detector.
+[bootstrap.packages]
+"apt:gcc" = "latest"
+"apt:libc6-dev" = "latest"
 
 [tasks.dev]
 description = "Run the site with hot reload"
@@ -21,6 +28,8 @@ run = "npm run dev"
 description = "Install the locked packages"
 sources = ["package.json", "package-lock.json", "server/go.mod", "server/go.sum"]
 outputs = ["node_modules/.package-lock.json"]
+enable_tools = ["node", "go"]
+vars = { system_packages = "apt:libatomic1" }
 run = ["npm ci", "cd server && go mod download"]
 
 # `mise run setup` runs both, and a browser check runs them first. The locked Playwright says which system packages and
@@ -33,6 +42,12 @@ version=$(node -p 'require("./package-lock.json").packages["node_modules/playwri
 deps() { npx --yes "playwright@$version" install-deps "$@" chromium; }
 deps --dry-run >/dev/null 2>&1 || deps
 '''
+
+# Context7: /microsoft/playwright, "install --only-shell"
+[tasks."setup:shell"]
+description = "Install Chromium's headless shell, the only browser the tests run, unless CHROMIUM_PATH names another"
+depends = ["setup:deps", "setup:system"]
+run = '[ -n "${CHROMIUM_PATH:-}" ] || npx playwright install --only-shell chromium'
 
 [tasks."setup:project"]
 description = "Install Playwright's Chromium, unless CHROMIUM_PATH names another, and start each of its two builds once"
@@ -71,6 +86,8 @@ sources = [
   "src/**", "public/*.pdf", "tests/unit/**", "vitest.config.ts", "tsconfig.json", "package.json", "package-lock.json",
 ]
 outputs = []
+enable_tools = ["node", "go"] # setup:deps installs the packages of both
+vars = { system_packages = "apt:libatomic1" }
 run = "npm test"
 
 [tasks."ci:types"]
@@ -81,6 +98,8 @@ sources = [
   "src/**", "**/*.ts", "**/*.js", "**/*.mjs", "**/*.cjs", "tsconfig.json", "package.json", "package-lock.json",
 ]
 outputs = []
+enable_tools = ["node", "go"] # setup:deps installs the packages of both
+vars = { system_packages = "apt:libatomic1" }
 run = "npx astro check"
 
 [tasks."ci:format"]
@@ -89,6 +108,8 @@ depends = ["setup:deps"]
 # Prettier reads every file it knows, less what .prettierignore lists. Markdown is out, so a docs change skips this.
 sources = ["**/*", "!**/*.md"]
 outputs = []
+enable_tools = ["node", "go"]
+vars = { system_packages = "apt:libatomic1" }
 run = [
   "npx prettier --check .",
   # gofmt -l exits 0 whatever it finds, so its list decides.
@@ -104,17 +125,26 @@ run = "npx prettier --write --list-different ."
 description = "Format the server with gofmt"
 run = "gofmt -l -w server"
 
+# The tests bring their own pages, so nothing is built for them: Go only wants a file in server/dist to embed. A build in
+# the same run replaces that folder, so they wait for it. Vet has -race to share the packages that the tests compile.
+# Context7: /jdx/mise, "task wait_for"; /golang/go, "go vet build flags"
 [tasks."ci:go"]
 description = "Go vet and unit tests with the race detector"
-depends = ["build"]
+wait_for = ["build"]
 sources = ["server/**"]
 outputs = []
-run = "cd server && go vet ./... && go test -race -count=1 ./..."
+enable_tools = ["go"]
+vars = { system_packages = "apt:gcc apt:libc6-dev" }
+run = '''
+[ -d server/dist ] || { mkdir server/dist && touch server/dist/.empty; }
+cd server && go vet -race ./... && go test -race -count=1 ./...
+'''
 
-# Not named `ci:e2e`, or ci.yml would run it too. e2e.yml has these files and the build's as its `paths`.
+# Not named `ci:e2e`, or ci.yml would run it too. e2e.yml has these files and the build's as its `paths`, and
+# scripts/e2e-plan.sh reads them here.
 [tasks.e2e]
 description = "Browser tests against the real server: behaviour, accessibility, visual regression"
-depends = ["build", "setup:project"]
+depends = ["build", "setup:shell"]
 sources = [
   "src/**", "public/**", "server/**", "!server/**/*_test.go", "scripts/precompress.mjs", "astro.config.mjs",
   "tsconfig.json", "package.json", "package-lock.json", "playwright.config.ts", "tests/e2e/**",
@@ -134,7 +164,7 @@ run = "node scripts/resume.mjs"
 
 [tasks.baselines]
 description = "Render new visual baselines, on the runner image that CI compares against (baselines.yml)"
-depends = ["build", "setup:project"]
+depends = ["build", "setup:shell"]
 run = "npx playwright test --grep visual --update-snapshots=all"
 
 # Run by hand, not by CI, until its results hold steady (Nick, 2026-12-22): naming it `ci:lighthouse` puts it back

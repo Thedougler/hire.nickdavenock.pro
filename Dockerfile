@@ -9,7 +9,10 @@
 
 FROM docker.io/library/buildpack-deps:trixie@sha256:9ee2912b56201d736f585ef31f2ded84cd003b072c500d771d754d02c7f66dcc AS build
 COPY --from=ghcr.io/jdx/mise:2026.12.22@sha256:e1f5580ab239e3eee23fddfcc3c0695c59e9de6a54607d73f9389d13fa73d455 /usr/local/bin/mise /usr/local/bin/mise
-ENV CI=true MISE_YES=1 MISE_TRUSTED_CONFIG_PATHS=/src
+# The disabled tools are for people and for the prose check.
+# Context7: /jdx/mise, "disable_tools"
+ENV CI=true MISE_YES=1 MISE_TRUSTED_CONFIG_PATHS=/src \
+    MISE_DISABLE_TOOLS=go:codeberg.org/romaintb/fgj,aqua:vale-cli/vale
 WORKDIR /src
 # The tools and packages are a layer of their own, rebuilt only when what pins them changes.
 COPY mise.toml package.json package-lock.json ./

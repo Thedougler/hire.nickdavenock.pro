@@ -48,9 +48,9 @@ mise run resume       # print the résumé again, after changing anything it sho
 
 ## Test
 
-Each check is a `ci:<name>` task in `mise.toml`, and CI (`.forgejo/workflows/ci.yml`) runs all of them. The browser tests
-have a workflow of their own, `e2e.yml`, which runs when a change can affect them and keeps the report of a failed run for
-2 days:
+Each check is a `ci:<name>` task in `mise.toml`, and CI (`.forgejo/workflows/ci.yml`) runs those that a change touches. The
+browser tests have a workflow of their own, `e2e.yml`. It runs them when a file they read changes, unless they passed with
+the same files. The report of a failed run stays for 2 days:
 
 ```sh
 mise run fmt          # fix the formatting, which ci:format checks
