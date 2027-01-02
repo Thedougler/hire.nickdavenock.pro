@@ -262,25 +262,25 @@ export const stories: Story[] = [
   },
   {
     id: "workbench",
-    title: "I took the AI bot further: a worker with a workspace of its own.",
+    title: "I took the bot further. A worker brings its own tools for the job.",
     result:
-      "Bots and agents are so 2026. Workbench gives you a worker and a bespoke workspace for the job, where the two of you get it done. Need an office worker, a dinner planner, a task manager or a writing partner? Just ask. I decided what it does and set the checks. AI agents wrote most of the code.",
+      "Bots and agents are so 2026. A bot is a helper with no desk. A worker has a job, a workspace and its own tools, and it works alongside you. Tell it what you need, and it builds you the app for it, made exactly how you like it. Use it on your phone or your computer like any other app, or just talk to your worker. Need an audio studio, a gym tracker, a dinner planner or somewhere to write code? Just ask. I decided what Workbench does and set the checks. AI agents wrote most of the code.",
     links: [
       { text: "Workbench's source code", url: "https://github.com/Thedougler/workbench" },
       { text: "The package to install", url: "https://www.npmjs.com/package/@thedougler/workbench" },
     ],
-    // Kinds of AI and no product names: ChatGPT, Claude Code and Grok Bot each do more than one of these. A worker differs in
-    // that you both work on the same page (Workbench's kit/actions.md). Files, a memory and a computer don't set it apart,
-    // because Grok Bot has them too (https://docs.grok.com/grok-bot/pages, read on 2027-01-02).
+    // Nick's definition (PRODUCT.md): a bot that also has a workspace and builds the app for the job. These are kinds of AI, with
+    // no product names, because products do more than one of them. So no line says that only a worker can do something:
+    // Grok Bot also builds pages and apps when asked (https://docs.grok.com/grok-bot/apps, read on 2027-01-02).
     compare: {
       job: "Say you want help with dinner.",
       kinds: [
         { name: "Chatbot", body: "It gives you a recipe. You do the rest." },
         { name: "Agent", body: "It plans this week's dinners, hands you the plan and stops." },
-        { name: "Always-on bot", body: "It plans them every week without being asked, and sends you the plan." },
+        { name: "Always-on bot", body: "It messages you a plan every week, and remembers that you hate mushrooms." },
         {
           name: "Worker",
-          body: "It sets up a dinner planner that you both use. Swap Tuesday's meal yourself, or ask it to. It remembers that you hate mushrooms.",
+          body: "It remembers that too, and builds you a dinner planner of your own. Open it on your phone, tap to swap Tuesday's meal, and tell your worker what to change about the app.",
         },
       ],
     },

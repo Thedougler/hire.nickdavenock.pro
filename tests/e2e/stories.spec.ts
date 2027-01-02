@@ -14,14 +14,14 @@ test.describe("with JavaScript disabled", () => {
       "A healthy server kept restarting. I found out why.",
       "I built a system where AI does routine work and I keep control.",
       "I helped replace computers across a university campus.",
-      "I took the AI bot further: a worker with a workspace of its own.",
+      "I took the bot further. A worker brings its own tools for the job.",
     ]);
     const results = stories.locator(".result");
     await expect(results).toHaveText([
       "The fault was in software other people use too. I reported it, its author confirmed it, and my own servers now run my fix.",
       "AI writes small software changes and tests them. Fixed rules decide what goes live, and anything risky waits for me.",
       "Around 2012, I worked in the IT department at Vancouver Island University, rolling out new, more efficient workstations.",
-      "Bots and agents are so 2026. Workbench gives you a worker and a bespoke workspace for the job, where the two of you get it done. Need an office worker, a dinner planner, a task manager or a writing partner? Just ask. I decided what it does and set the checks. AI agents wrote most of the code.",
+      "Bots and agents are so 2026. A bot is a helper with no desk. A worker has a job, a workspace and its own tools, and it works alongside you. Tell it what you need, and it builds you the app for it, made exactly how you like it. Use it on your phone or your computer like any other app, or just talk to your worker. Need an audio studio, a gym tracker, a dinner planner or somewhere to write code? Just ask. I decided what Workbench does and set the checks. AI agents wrote most of the code.",
     ]);
     for (const result of await results.all()) await expect(result).toBeVisible();
   });
