@@ -13,14 +13,14 @@ test.describe("with JavaScript disabled", () => {
     await expect(stories.getByRole("heading", { level: 3 })).toHaveText([
       "A healthy server kept restarting. I found out why.",
       "I built a system where AI does routine work and I keep control.",
-      "I built a tool that sets up a workspace for the job you describe.",
+      "I took the AI bot further: a worker with a workspace of its own.",
       "I helped replace computers across a university campus.",
     ]);
     const results = stories.locator(".result");
     await expect(results).toHaveText([
       "The fault was in software other people use too. I reported it, its author confirmed it, and my own servers now run my fix.",
       "AI writes small software changes and tests them. Fixed rules decide what goes live, and anything risky waits for me.",
-      "Ask Workbench to plan a week of dinners, and an AI agent builds a page for that and works on it with you. I decided what it does and set the checks. AI agents wrote most of the code.",
+      "Bots and agents are so 2026. A worker is a bot with its own files, memory and software, and a page where the two of you get the work done. Need an office worker, a dinner planner, a task manager or a writing partner? Just ask, and Workbench builds a bespoke workspace for the job. I decided what it does and set the checks. AI agents wrote most of the code.",
       "Around 2012, I worked in the IT department at Vancouver Island University, rolling out new, more efficient workstations.",
     ]);
     for (const result of await results.all()) await expect(result).toBeVisible();

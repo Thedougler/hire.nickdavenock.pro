@@ -186,7 +186,7 @@ export type Story = {
   how?: How; // for an engineer: it unfolds under the links
 };
 
-// Stories an employer who isn't technical can retell: Workbench in the words of issue #98, the others of issue #28. Every
+// Stories an employer who isn't technical can retell: Workbench in Nick's words of 2027-01-02, the others of issue #28. Every
 // link is public. No story says whether a pull request is open or merged, because that changes. Sources: the pull request's
 // own thread; homelab-ops' ADR 0013, docs/services/factory.md and docs/services/node-remediation.md; Workbench's public
 // README and tests (test/make.test.ts, test/records.test.ts), and docs/research/workbench-creation.md in pi-roam-plugins.
@@ -255,24 +255,24 @@ export const stories: Story[] = [
   },
   {
     id: "workbench",
-    title: "I built a tool that sets up a workspace for the job you describe.",
+    title: "I took the AI bot further: a worker with a workspace of its own.",
     result:
-      "Ask Workbench to plan a week of dinners, and an AI agent builds a page for that and works on it with you. I decided what it does and set the checks. AI agents wrote most of the code.",
+      "Bots and agents are so 2026. A worker is a bot with its own files, memory and software, and a page where the two of you get the work done. Need an office worker, a dinner planner, a task manager or a writing partner? Just ask, and Workbench builds a bespoke workspace for the job. I decided what it does and set the checks. AI agents wrote most of the code.",
     links: [
       { text: "Workbench's source code", url: "https://github.com/Thedougler/workbench" },
       { text: "The package to install", url: "https://www.npmjs.com/package/@thedougler/workbench" },
     ],
     how: {
       problem:
-        "A new workspace needs a folder, instructions, a memory, a page and a first task. An agent that follows written steps does each one itself, so the results differ.",
+        "A new worker needs a folder, instructions, a memory, a page and a first task. An agent that follows written steps does each one itself, so the results differ.",
       constraint:
         "Workbench is a plugin for Pi Roam, a web app for working with AI agents. Pi Roam can restart halfway through, and it doesn't repeat a write that was interrupted.",
       decision:
         "The agent chooses the name and writes the instructions. Code does the rest, in the same order each time. After a failure, the same request continues the same workspace.",
       tradeOff:
-        "The agent changes shared lists without asking first, so you never wait to approve an edit. In return, every list needs a history, so that you can undo any change.",
+        "The worker changes shared lists without asking first, so you never wait to approve an edit. In return, every list needs a history, so that you can undo any change.",
       verification:
-        "A test breaks the page, asks twice, repairs it and asks again. It passes only if there is one workspace and its agent started once. The tests are public, with the source.",
+        "A test breaks the page, asks twice, repairs it and asks again. It passes only if there is one workspace and its worker started once. The tests are public, with the source.",
     },
   },
   {
