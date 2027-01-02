@@ -8,7 +8,7 @@
 #   smoke  runs the binary's own smoke test (-smoke) inside the final image.
 
 FROM docker.io/library/buildpack-deps:trixie@sha256:9ee2912b56201d736f585ef31f2ded84cd003b072c500d771d754d02c7f66dcc AS build
-COPY --from=ghcr.io/jdx/mise:2027.1.1@sha256:6b37bbea1a9a63e9df99abb98b419190e7efcef27355d559b4183edc2be1e009 /usr/local/bin/mise /usr/local/bin/mise
+COPY --from=ghcr.io/jdx/mise:2027.1.2@sha256:e48b728402ef523251046cd9c983e32c7cbf8f947999baee7aa04287fa98c439 /usr/local/bin/mise /usr/local/bin/mise
 # The disabled tools are for people and for the prose check.
 # Context7: /jdx/mise, "disable_tools"
 ENV CI=true MISE_YES=1 MISE_TRUSTED_CONFIG_PATHS=/src \
