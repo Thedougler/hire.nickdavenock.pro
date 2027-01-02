@@ -2,9 +2,9 @@
 import { howFacts, person, stories } from "../data/site";
 ---
 
-<!-- Three stories from site.ts, complete in the HTML. The title and the result tell each one to an employer; an engineer
+<!-- The stories from site.ts, complete in the HTML. The title and the result tell each one to an employer; an engineer
      finds the links to its source and, unfolded, how it was done. The first story leads across the whole width, and the
-     other two share the row under it. -->
+     others go two to a row. A last one without a neighbour has the whole width too. -->
 <section id="work" aria-labelledby="work-title">
   <div class="wrap">
     <h2 id="work-title">Projects</h2>
@@ -63,23 +63,27 @@ import { howFacts, person, stories } from "../data/site";
     article {
       padding-block: var(--space-l);
     }
-    /* The first story leads: a larger title, with its result beside it. */
-    article:first-child {
+    /* A story alone in its row, the first or a last one without a neighbour, has its result beside its title. */
+    article:is(:first-child, :last-child:nth-child(even)) {
       grid-column: 1 / -1;
       display: grid;
       grid-template-columns: subgrid;
+
+      & .result {
+        margin-top: 0;
+      }
+      & .how {
+        grid-column: 1 / -1;
+      }
     }
+    /* The first story leads, in larger type. */
     article:first-child h3 {
       font-size: var(--step-3);
       letter-spacing: -0.03em;
     }
     article:first-child .result {
-      margin-top: 0;
       font-size: var(--step-1);
       line-height: 1.45;
-    }
-    article:first-child .how {
-      grid-column: 1 / -1;
     }
   }
   .links {

@@ -8,7 +8,7 @@ served from his homelab's Kubernetes cluster.
 - **Site** (`src/`): a static, mobile-first Astro site. Each interactive section loads its own small script.
   - The hero says who Nick is, the role he wants, where and when he can work, and what he does for an employer. Beside it
     is the page's one live figure (`/api/live`): the average share of health checks that passed over 7 days.
-  - The projects section tells three short stories, written in `src/data/site.ts` for a reader who isn't technical.
+  - The projects section tells four short stories, written in `src/data/site.ts` for a reader who isn't technical.
     Where a story is technical, an engineer can open its source and how Nick did it.
   - "What I can do" says in plain words what the homelab shows an employer. Then it lists Nick's skills, each with the
     tools behind it, and links to the public dashboard.

@@ -1,4 +1,4 @@
-// The page's own copy: who I am, my three stories, what I can do, how I work and the questions employers ask first. Each
+// The page's own copy: who I am, my stories, what I can do, how I work and the questions employers ask first. Each
 // statement is checked against Nick's repositories (Thedougler/homelab-ops at origin/main), the public thread it links or
 // his own words; no employer, date or figure goes here unless a source shows it. The live figure is not copied here: it is
 // queried (/api/live).
@@ -182,13 +182,16 @@ export type Story = {
   title: string;
   result: string; // with the title, the whole story for a reader who isn't technical
   links?: Link[]; // where a stranger can check it
+  onResume?: true; // the résumé tells it too: Nick approves each new version of that file
   how?: How; // for an engineer: it unfolds under the links
 };
 
-// Three stories an employer who isn't technical can retell, in the words of issue #28. Every link is public. No story says
-// whether a pull request is open or merged, because that changes. Sources: the pull request's own thread; homelab-ops'
-// ADR 0013, docs/services/factory.md and docs/services/node-remediation.md. The university story has only Nick's word,
-// so it claims nothing more than PRODUCT.md records: no job title, exact date or number of computers.
+// Stories an employer who isn't technical can retell: Workbench in the words of issue #98, the others of issue #28. Every
+// link is public. No story says whether a pull request is open or merged, because that changes. Sources: the pull request's
+// own thread; homelab-ops' ADR 0013, docs/services/factory.md and docs/services/node-remediation.md; Workbench's public
+// README and tests (test/make.test.ts, test/records.test.ts), and docs/research/workbench-creation.md in pi-roam-plugins.
+// There is no evidence that anyone else uses Workbench, so its story claims no users. The university story has only Nick's
+// word, so it claims nothing more than PRODUCT.md records: no job title, exact date or number of computers.
 export const stories: Story[] = [
   {
     id: "double-reboot",
@@ -202,6 +205,7 @@ export const stories: Story[] = [
         url: "https://github.com/medik8s/self-node-remediation/pull/408#issuecomment-7698281793",
       },
     ],
+    onResume: true,
     how: {
       problem:
         "A control-plane node in my cluster failed, was reset and came back healthy. Then the operator that resets broken nodes reset it again. It happened twice.",
@@ -235,6 +239,7 @@ export const stories: Story[] = [
     result:
       "AI writes small software changes and tests them. Fixed rules decide what goes live, and anything risky waits for me.",
     links: [{ text: "The fix it delivered", url: "https://github.com/Thedougler/skills/commit/2745115" }],
+    onResume: true,
     how: {
       problem:
         "I run more than a dozen projects alone. Every change still needs tests, a review and a safe way to production.",
@@ -246,6 +251,28 @@ export const stories: Story[] = [
         "GitHub maintains a ready-made version, but its documentation didn't confirm that it works with my own runners. Mine does, and keeping it running is my job.",
       verification:
         "The fix it delivered is public, tests included. The factory's scripts have tests of their own, and an alert tells me when its runs keep failing.",
+    },
+  },
+  {
+    id: "workbench",
+    title: "I built a tool that sets up a workspace for the job you describe.",
+    result:
+      "Ask Workbench to plan a week of dinners, and an AI agent builds a page for that and works on it with you. I decided what it does and set the checks. AI agents wrote most of the code.",
+    links: [
+      { text: "Workbench's source code", url: "https://github.com/Thedougler/workbench" },
+      { text: "The package to install", url: "https://www.npmjs.com/package/@thedougler/workbench" },
+    ],
+    how: {
+      problem:
+        "A new workspace needs a folder, instructions, a memory, a page and a first task. An agent that follows written steps does each one itself, so the results differ.",
+      constraint:
+        "Workbench is a plugin for Pi Roam, a web app for working with AI agents. Pi Roam can restart halfway through, and it doesn't repeat a write that was interrupted.",
+      decision:
+        "The agent chooses the name and writes the instructions. Code does the rest, in the same order each time. After a failure, the same request continues the same workspace.",
+      tradeOff:
+        "The agent changes shared lists without asking first, so you never wait to approve an edit. In return, every list needs a history, so that you can undo any change.",
+      verification:
+        "A test breaks the page, asks twice, repairs it and asks again. It passes only if there is one workspace and its agent started once. The tests are public, with the source.",
     },
   },
   {

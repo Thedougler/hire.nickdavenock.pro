@@ -102,14 +102,15 @@ test("on a wide screen the stories reach both edges of the content", async ({ pa
       const boxes = (selector: string) =>
         [...section.querySelectorAll(selector)].map((el) => el.getBoundingClientRect());
       const [content] = boxes(".wrap");
-      const [lead, second, third] = boxes("article");
-      const [leadResult, , thirdResult] = boxes("article .result");
+      const [lead, second, third, last] = boxes("article");
+      const [leadResult, , thirdResult, lastResult] = boxes("article .result");
       return {
         lead: [lead.left - content.left, content.right - leadResult.right],
         pair: [second.left - content.left, content.right - thirdResult.right, third.top - second.top],
+        last: [last.left - content.left, content.right - lastResult.right],
       };
     });
-    for (const gap of [...edges.lead, ...edges.pair])
+    for (const gap of [...edges.lead, ...edges.pair, ...edges.last])
       expect(Math.abs(gap), `at ${width}: ${JSON.stringify(edges)}`).toBeLessThanOrEqual(1);
   }
 });
