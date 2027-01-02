@@ -183,6 +183,7 @@ export type Story = {
   result: string; // with the title, the whole story for a reader who isn't technical
   links?: Link[]; // where a stranger can check it
   onResume?: true; // the résumé tells it too: Nick approves each new version of that file
+  compare?: { job: string; kinds: { name: string; body: string }[] }; // the same job, done by each kind of AI
   how?: How; // for an engineer: it unfolds under the links
 };
 
@@ -254,14 +255,35 @@ export const stories: Story[] = [
     },
   },
   {
+    id: "campus",
+    title: "I helped replace computers across a university campus.",
+    result:
+      "Around 2012, I worked in the IT department at Vancouver Island University, rolling out new, more efficient workstations.",
+  },
+  {
     id: "workbench",
     title: "I took the AI bot further: a worker with a workspace of its own.",
     result:
-      "Bots and agents are so 2026. A worker is a bot with its own files, memory and software, and a page where the two of you get the work done. Need an office worker, a dinner planner, a task manager or a writing partner? Just ask, and Workbench builds a bespoke workspace for the job. I decided what it does and set the checks. AI agents wrote most of the code.",
+      "Bots and agents are so 2026. Workbench gives you a worker and a bespoke workspace for the job, where the two of you get it done. Need an office worker, a dinner planner, a task manager or a writing partner? Just ask. I decided what it does and set the checks. AI agents wrote most of the code.",
     links: [
       { text: "Workbench's source code", url: "https://github.com/Thedougler/workbench" },
       { text: "The package to install", url: "https://www.npmjs.com/package/@thedougler/workbench" },
     ],
+    // Kinds of AI and no product names: ChatGPT, Claude Code and Grok Bot each do more than one of these. A worker differs in
+    // that you both work on the same page (Workbench's kit/actions.md). Files, a memory and a computer don't set it apart,
+    // because Grok Bot has them too (https://docs.grok.com/grok-bot/pages, read on 2027-01-02).
+    compare: {
+      job: "Say you want help with dinner.",
+      kinds: [
+        { name: "Chatbot", body: "It gives you a recipe. You do the rest." },
+        { name: "Agent", body: "It plans this week's dinners, hands you the plan and stops." },
+        { name: "Always-on bot", body: "It plans them every week without being asked, and sends you the plan." },
+        {
+          name: "Worker",
+          body: "It sets up a dinner planner that you both use. Swap Tuesday's meal yourself, or ask it to. It remembers that you hate mushrooms.",
+        },
+      ],
+    },
     how: {
       problem:
         "A new worker needs a folder, instructions, a memory, a page and a first task. An agent that follows written steps does each one itself, so the results differ.",
@@ -274,12 +296,6 @@ export const stories: Story[] = [
       verification:
         "A test breaks the page, asks twice, repairs it and asks again. It passes only if there is one workspace and its worker started once. The tests are public, with the source.",
     },
-  },
-  {
-    id: "campus",
-    title: "I helped replace computers across a university campus.",
-    result:
-      "Around 2012, I worked in the IT department at Vancouver Island University, rolling out new, more efficient workstations.",
   },
 ];
 

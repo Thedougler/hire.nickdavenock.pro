@@ -17,6 +17,15 @@ import { howFacts, person, stories } from "../data/site";
             {s.links.map((l) => <li><a class="tap" href={l.url}>{l.text}</a></li>)}
           </ul>}
         </div>
+        {s.compare && <div class="compare">
+          <p>{s.compare.job}</p>
+          <dl class="facts">
+            {s.compare.kinds.map(({ name, body }) => <div>
+              <dt>{name}</dt>
+              <dd>{body}</dd>
+            </div>)}
+          </dl>
+        </div>}
         {s.how && <details class="how">
           <summary>
             <span class="toggle" aria-hidden="true"></span>
@@ -72,9 +81,14 @@ import { howFacts, person, stories } from "../data/site";
       & .result {
         margin-top: 0;
       }
+      & .compare,
       & .how {
         grid-column: 1 / -1;
       }
+    }
+    /* The four kinds stand side by side, so that the difference shows at a glance. */
+    .compare .facts {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
     /* The first story leads, in larger type. */
     article:first-child h3 {
@@ -137,6 +151,17 @@ import { howFacts, person, stories } from "../data/site";
     list-style: none;
     background: var(--raise);
     border-radius: var(--radius);
+  }
+
+  /* The one this story is about stands out from those it is compared with. */
+  .compare {
+    margin-block: var(--space-m) var(--space-s);
+  }
+  .compare .facts {
+    margin-top: var(--space-s);
+  }
+  .compare .facts > :last-child dd {
+    color: var(--ink);
   }
 
   /* A plus that turns into a minus as the story opens. */

@@ -13,15 +13,15 @@ test.describe("with JavaScript disabled", () => {
     await expect(stories.getByRole("heading", { level: 3 })).toHaveText([
       "A healthy server kept restarting. I found out why.",
       "I built a system where AI does routine work and I keep control.",
-      "I took the AI bot further: a worker with a workspace of its own.",
       "I helped replace computers across a university campus.",
+      "I took the AI bot further: a worker with a workspace of its own.",
     ]);
     const results = stories.locator(".result");
     await expect(results).toHaveText([
       "The fault was in software other people use too. I reported it, its author confirmed it, and my own servers now run my fix.",
       "AI writes small software changes and tests them. Fixed rules decide what goes live, and anything risky waits for me.",
-      "Bots and agents are so 2026. A worker is a bot with its own files, memory and software, and a page where the two of you get the work done. Need an office worker, a dinner planner, a task manager or a writing partner? Just ask, and Workbench builds a bespoke workspace for the job. I decided what it does and set the checks. AI agents wrote most of the code.",
       "Around 2012, I worked in the IT department at Vancouver Island University, rolling out new, more efficient workstations.",
+      "Bots and agents are so 2026. Workbench gives you a worker and a bespoke workspace for the job, where the two of you get it done. Need an office worker, a dinner planner, a task manager or a writing partner? Just ask. I decided what it does and set the checks. AI agents wrote most of the code.",
     ]);
     for (const result of await results.all()) await expect(result).toBeVisible();
   });
@@ -30,7 +30,7 @@ test.describe("with JavaScript disabled", () => {
     page,
   }) => {
     await open(page);
-    const [server, factory, workbench, campus] = await page.locator("#work article").all();
+    const [server, factory, campus, workbench] = await page.locator("#work article").all();
     const hrefs = (story: typeof server) =>
       story.getByRole("link").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
     expect(await hrefs(server)).toEqual([
@@ -46,12 +46,25 @@ test.describe("with JavaScript disabled", () => {
     await expect(campus.locator("details")).toHaveCount(0);
 
     for (const story of [server, factory, workbench]) {
-      await expect(story.locator("dl")).toBeHidden();
+      await expect(story.locator("details dl")).toBeHidden();
       await story.locator("summary", { hasText: "How I did it" }).click();
-      await expect(story.locator("dl")).toBeVisible();
-      await expect(story.locator("dt")).toHaveText(["Problem", "Constraint", "Decision", "Trade-off", "Verification"]);
+      await expect(story.locator("details dl")).toBeVisible();
+      await expect(story.locator("details dt")).toHaveText([
+        "Problem",
+        "Constraint",
+        "Decision",
+        "Trade-off",
+        "Verification",
+      ]);
     }
     await expect(factory).toContainText("none may hold my login or have the last word");
+  });
+
+  test("the Workbench story says at once how a worker differs from a chatbot, an agent and a bot", async ({ page }) => {
+    await open(page);
+    const kinds = page.locator("#work article").last().locator(".compare dt");
+    await expect(kinds).toHaveText(["Chatbot", "Agent", "Always-on bot", "Worker"]);
+    for (const kind of await kinds.all()) await expect(kind).toBeVisible();
   });
 });
 
